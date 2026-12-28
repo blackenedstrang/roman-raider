@@ -56,9 +56,9 @@ export class Throne {
     const room = new THREE.Mesh(b.build(true), paint()); room.receiveShadow = true; room.castShadow = true; s.add(room);
     for (const x of [-4.1, -1.3, 1.5]) { const g = new THREE.PlaneGeometry(2.6, 5, 10, 8); g.translate(1.3, 0, 0); const m = new THREE.Mesh(g, this.flag); m.position.set(x, 4.9, -8.3); s.add(m); }
     this.heroLook = dress.look;
-    const role = (l: Look): Role => { const man = new Man(l); s.add(man.root); return { man, act: 'stand', t: Math.random() }; };
+    const role = (l: Look, level: 0 | 1 = 0): Role => { const man = new Man(l, level); s.add(man.root); return { man, act: 'stand', t: Math.random() }; };
     this.king = role(this.kingLook); this.hero = role(this.heroLook); this.king.man.root.scale.setScalar(1.06);
-    for (const z of [-2.6, -0.4, 1.8, 4]) for (const x of [-2.5, 2.5]) { if (x > 0 && z < -1) continue; const r = role(LEGION); r.man.root.position.set(x, 0, z); r.man.root.rotation.y = x < 0 ? 1.2 : -1.2; this.men.push(r); }
+    for (const z of [-2.6, -0.4, 1.8, 4]) for (const x of [-2.5, 2.5]) { if (x > 0 && z < -1) continue; const r = role(LEGION, 1); r.man.root.position.set(x, 0, z); r.man.root.rotation.y = x < 0 ? 1.2 : -1.2; this.men.push(r); }
     s.add(this.fx.group);
   }
 

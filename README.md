@@ -1,6 +1,6 @@
 # Roman Raider
 
-A 3D game for the iPad and the PC. You are a Roman soldier with a horse and an army. You raid the castles of other empires, protect the castle of your king, and collect gold for loads of accessories. In the end the old king gives you his crown, and you protect your kingdom forever. [docs/DESIGN.md](docs/DESIGN.md) holds the wishes of the young designer and the plan.
+A 3D game for the iPad and the PC. You are a Roman soldier with a horse and an army. You raid the castles of other empires, protect the castle of your king, and collect gold for loads of accessories. In the end the old king gives you his crown, and you protect your kingdom forever. [docs/DESIGN.md](docs/DESIGN.md) holds the wishes of the young designer, and [docs/SPEC.md](docs/SPEC.md) describes the whole game, the decisions, and what comes next.
 
 The game runs in the browser and works without the internet after the first visit. Older versions stay online, for example at `/v0.1/`. [docs/DEPLOY.md](docs/DEPLOY.md) shows how to put it on Cloudflare.
 
