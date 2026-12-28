@@ -1,0 +1,164 @@
+import '@fontsource/cinzel/latin-700.css';
+import '@fontsource/cinzel/latin-900.css';
+import './ui/style.css';
+import { Sound } from './audio';
+import { freshSave, loadSave, storeSave } from './core/save';
+import { clamp, dist } from './sim/math';
+import { baseStats } from './sim/gear';
+import { MISSIONS } from './sim/missions';
+import { Robot } from './sim/robot';
+import type { Ev, Mission } from './sim/types';
+import { World } from './sim/world';
+import { Controls } from './ui/controls';
+import { h, svg } from './ui/dom';
+import { Hud } from './ui/hud';
+import { briefPage, pausePage, resultPage, settingsPage, titlePage, versionsPage } from './ui/pages';
+import { keepFresh } from './update';
+import { OUR_HORSE } from './view/empires';
+import { look } from './view/look';
+import { Stage, type HeroDress } from './view/stage';
+
+type State = 'menu' | 'play' | 'pause' | 'end';
+const $ = (id: string) => document.getElementById(id)!;
+const ui = $('ui'), save = loadSave(), sound = new Sound();
+const dress = (): HeroDress => ({ look: look({ capeKind: 'plain', helmet: 'centurion' }), horse: OUR_HORSE });
+
+// `?low` draws less, for tests and old devices.
+const stage = new Stage($('game'), dress(), new URLSearchParams(location.search).has('low') ? 0 : 1);
+const controls = new Controls($('pad'));
+controls.onPause = () => pause();
+// The sign "Turn your device" (style.css) hides the battle, so the battle waits.
+matchMedia('(orientation: portrait) and (max-width: 900px)').addEventListener('change', (e) => { if (e.matches) pause(); });
+const hud = new Hud(controls, () => pause());
+ui.append(hud.el, h('div.turnme', null, svg('<rect x="14" y="4" width="20" height="36" rx="3" fill="none" stroke="#f2c14a" stroke-width="3"/><path d="M38 30a18 18 0 0 1-12 13l4-6m-4 6 7 1" fill="none" stroke="#fff" stroke-width="3"/>'), 'Turn your device to the side'));
+
+let state: State = 'menu', world: World, robot: Robot | null = null, page: HTMLElement | null = null, mission: Mission = MISSIONS[0]!;
+let fresh: { check(): void } | null = null;
+let stop = 0, slow = 0, hoof = 0, endT = 0, lesson = 0, lessonT = 0, demoT = 0, coins = 0;
+
+function show(p: HTMLElement | null): void { page?.remove(); page = p; if (p) ui.append(p); }
+const click = (f: () => void) => () => { sound.wake(); sound.fx('click'); f(); };
+function keep(): void { storeSave(save); sound.sound = save.sound; sound.music = save.music; sound.volumes(); controls.sens = save.sens; stage.shakeOn = save.shake; }
+function setState(s: State): void {
+  state = s; controls.active = s === 'play'; controls.clear();
+  hud.el.classList.toggle('on', s === 'play' || s === 'pause' || (s === 'end' && !page));
+  if (s !== 'play') document.exitPointerLock?.();
+}
+
+/** Behind the menu a robot plays, so there is always something to see. */
+function menu(): void {
+  setState('menu');
+  fresh?.check();
+  world = new World(MISSIONS[0]!, { hero: { ...baseStats(), maxHp: 400 }, army: { legion: 12, archers: 4, riders: 2, level: 2 }, seed: 5 });
+  robot = new Robot(); demoT = 0;
+  for (let i = 0; i < 60 * 11; i++) { world.step(1 / 60, robot.think(world, 1 / 60)); world.events.length = 0; }
+  stage.load(world, dress());
+  sound.setMood('camp');
+  title();
+}
+function title(): void { show(titlePage({ king: save.king, play: click(() => brief(MISSIONS[0]!)), settings: click(() => settings(title)), versions: click(() => show(versionsPage(click(title)))) })); }
+function brief(m: Mission): void { show(briefPage(m, save.stars[m.id] ?? 0, { back: click(title), go: click(() => start(m)) })); }
+function settings(back: () => void): void { show(settingsPage(save, { change: keep, back: click(back), wipe: () => { Object.assign(save, freshSave()); keep(); sound.fx('no'); menu(); } })); }
+
+function start(m: Mission): void {
+  mission = m; robot = null;
+  world = new World(m, { hero: baseStats(), army: save.army, hard: save.hard, seed: Date.now() });
+  stage.load(world, dress());
+  show(null); hud.reset(); setState('play');
+  sound.setMood('battle'); sound.fx('horn');
+  controls.order = 'follow'; lesson = 0; lessonT = 0; stop = slow = 0; endT = 0;
+}
+/** After the last blow there is nothing to pause: the result comes at once, so nobody can lose the gold. */
+function pause(): void { if (state !== 'play') return; if (world.phase !== 'play') { finish(); return; } setState('pause'); sound.fx('click'); paused(); }
+function paused(): void { show(pausePage({ go: click(() => { show(null); setState('play'); }), again: click(() => start(mission)), settings: click(() => settings(paused)), quit: click(menu) })); }
+
+function finish(): void {
+  const won = world.phase === 'won', reward = won ? mission.gold : 0;
+  save.gold += won ? world.gold + reward : Math.floor(world.gold / 2);
+  save.kills += world.kills;
+  if (won) { save.stars[mission.id] = Math.max(save.stars[mission.id] ?? 0, world.stars()); if (mission.type === 'raid') save.castles++; }
+  keep();
+  show(resultPage(world, reward, { next: click(menu), again: click(() => start(mission)) }));
+  setState('end');
+}
+
+/** Short lessons in the first battle. Each one waits until the player did it. */
+const LESSONS: { touch: string; keys: string; done: (w: World) => boolean }[] = [
+  { touch: 'Put your left thumb on the screen and walk to your horse.', keys: 'Walk with W, A, S, D. Look around with the mouse.', done: (w) => dist(w.hero.x, w.hero.z, 0, -76) > 2.5 || w.mounted },
+  { touch: 'Touch the horse button to ride.', keys: 'Press E near the horse to ride.', done: (w) => w.mounted },
+  { touch: 'Gallop right into the bandits!', keys: 'Gallop right into the bandits!', done: (w) => w.kills > 0 || w.hero.z > -40 },
+  { touch: 'Tap the sword. Three quick blows make a strong one.', keys: 'Click to swing the sword. Three quick blows make a strong one.', done: (w) => w.kills > 2 },
+  { touch: 'Hold the shield. Block just before a blow lands for a perfect block.', keys: 'Hold the right mouse button to block. Block just before a blow lands for a perfect block.', done: (w) => w.hero.blocking },
+  { touch: 'Touch the flag to give an order: follow, charge, or shield wall.', keys: 'Press Q to give an order: follow, charge, or shield wall.', done: (w) => w.order !== 'follow' },
+  { touch: 'Break the gate with your sword. Your men help you!', keys: 'Break the gate with your sword. Your men help you!', done: (w) => w.broken > 0 },
+];
+function teach(dt: number): void {
+  if (mission.id !== 'bandits' || (save.stars.bandits ?? 0) > 0 || lesson >= LESSONS.length) return;
+  const l = LESSONS[lesson]!;
+  if (l.done(world)) { lesson++; lessonT = 0; return; }
+  lessonT -= dt;
+  if (lessonT <= 0 && !hud.telling) { hud.tell(l.touch, l.keys); lessonT = 13; }
+}
+
+const LOUD: Partial<Record<Ev['k'], string>> = { gatebreak: 'gatebreak', bossdown: 'boom', reinforce: 'horn', waveclear: 'cheer', wave: 'horn', flag: 'horn', won: 'win', lost: 'lose', respawn: 'horn', trample: 'heavy', dismount: 'land' };
+function react(e: Ev): void {
+  stage.react(e);
+  if (state === 'menu') return;
+  hud.react(e, world);
+  const far = clamp((dist(e.x, e.z, world.hero.x, world.hero.z) - 6) / 45, 0, 1);
+  if (e.k === 'coin') coins++;
+  if (!(e.k === 'hit' && e.s === 'n') && e.k !== 'roar') sound.fx(LOUD[e.k] ?? e.k, far, e.k === 'coin' ? coins : e.k === 'order' ? (e.s === 'charge' ? 1 : e.s === 'wall' ? 2 : 0) : e.n);
+  if (e.k === 'roar') sound.fx('roar', e.n ? 0.55 : 0);
+  if (e.k === 'heavy' || e.k === 'trample') stop = Math.max(stop, 0.045);
+  if (e.k === 'parry') stop = 0.1;
+  if (e.k === 'bossdown') { slow = 1.1; sound.setMood('battle'); sound.fx('cheer'); }
+  if (e.k === 'bossin') sound.setMood('boss');
+  if (e.k === 'won' || e.k === 'lost') sound.setMood('win');
+  if (e.k === 'order') controls.order = world.order;
+}
+
+let last = performance.now();
+function frame(now: number): void {
+  requestAnimationFrame(frame);
+  const real = Math.min(0.1, (now - last) / 1000); last = now;
+  if (real <= 0) return;
+  let dt = real;
+  if (stop > 0) { stop -= real; dt *= 0.05; } else if (slow > 0) { slow -= real; dt *= 0.3; }
+  if (state === 'menu') {
+    demoT += real; stage.yaw = Math.PI * 0.2 + demoT * 0.07; stage.pitch = 0.24; stage.zoom = 1.75;
+    advance(dt, () => robot!.think(world, 1 / 60));
+    if (world.phaseT > 5 || world.t > 170) menu();
+  } else if (state === 'play' || (state === 'end' && !page)) {
+    stage.zoom = 1;
+    stage.yaw -= controls.dx; stage.pitch = clamp(stage.pitch + controls.dy, world.at ? -0.3 : -0.12, 1.15); controls.dx = controls.dy = 0;
+    if (controls.idle > (controls.touch ? 0.7 : 3)) stage.follow(real, world.mounted ? 2.1 : 1.1);
+    const input = controls.read(real, stage.yaw, world.at ? clamp(0.32 - stage.pitch, -0.12, 0.45) : stage.pitch);
+    // A tap counts one time, also when one picture needs some steps of the rules.
+    advance(dt, () => { if (robot) return robot.think(world, 1 / 60); const i = { ...input }; Object.assign(input, { dodge: false, pilum: false, fury: false, use: false, order: null }); return i; });
+    teach(real);
+    if (world.mounted && world.hero.y < 0.05) { hoof += world.horse.speed * dt * 0.42; if (hoof > 1) { hoof = 0; sound.fx('hoof'); } }
+    hud.update(world, stage, real);
+    if (world.phase !== 'play' && (endT += real) > (world.phase === 'won' ? 3.4 : 2.2) && !page) finish();
+  }
+  if (state === 'pause') return;
+  stage.render(dt);
+}
+/** Moves the rules on in small steps, so that a slow picture does not change the game. */
+function advance(dt: number, input: () => ReturnType<Robot['think']>): void {
+  const n = Math.max(1, Math.ceil(dt / (1 / 45)));
+  for (let k = 0; k < n; k++) world.step(dt / n, input());
+  for (const e of world.events) react(e);
+  world.events.length = 0;
+}
+
+for (const n of ['pointerdown', 'keydown'] as const) addEventListener(n, () => sound.wake(), { capture: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.pause(true); } else sound.pause(false); });
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+keep();
+menu();
+requestAnimationFrame((t) => { last = t; frame(t); $('loading').classList.add('off'); });
+if (import.meta.env.PROD && 'serviceWorker' in navigator) fresh = keepFresh('./sw.js', () => state !== 'menu');
+
+/** The browser tests look at the game through this. */
+declare global { interface Window { game: { world: () => World; state: () => State; start: (id: string) => void; robot: (on: boolean) => void; win: () => void; save: typeof save } } }
+window.game = { world: () => world, state: () => state, start: (id) => start(MISSIONS.find((m) => m.id === id)!), robot: (on) => { robot = on ? new Robot() : null; }, win: () => { const r = new Robot(); while (world.phase === 'play' && world.t < 1500) { if (world.lives < 2) world.lives = 2; world.step(1 / 60, r.think(world, 1 / 60)); world.events.length = 0; } }, save };

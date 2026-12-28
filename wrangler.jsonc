@@ -1,0 +1,9 @@
+{
+  // Cloudflare Workers serves the folder "dist" as static files. There is no server code.
+  // The name must be the same as the name of the Worker in the Cloudflare dashboard.
+  "$schema": "https://developers.cloudflare.com/schemas/wrangler.json",
+  "name": "roman-raider",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist" },
+  "observability": { "enabled": false }
+}
