@@ -1,3 +1,4 @@
+import { foreverLevel, foreverWave, threeBoons, type Boon, type BoonId } from './forever';
 import { clamp, dist, lerp, Rng, turn, turnTo } from './math';
 import { BOSSES, FURY_TIME, GATE_HW, GRAVITY, HORSE_ACC, JUMP, LIVES, RUN, TRAMPLE_SPEED, UNITS, WALL_H } from './tuning';
 import type {
@@ -74,20 +75,26 @@ export class World {
   wave = -1;
   waveT = 3.5;
   waveOn = false;
+  /** Endless: the gifts that the player can choose from now, and what this reign took. The battle waits for the choice. */
+  offer: Boon[] | null = null;
+  taken: Partial<Record<BoonId, number>> = {};
+  private empire: string;
 
   private nextId = 1;
-  private hpScale: number;
-  private dmgScale: number;
+  private hpScale = 1;
+  private dmgScale = 1;
+  private seed: number;
   private attackers = 0;
 
   constructor(m: Mission, s: Setup) {
     this.m = m;
     this.hard = !!s.hard;
     this.rng = new Rng(s.seed ?? 7);
-    this.stats = s.hero;
-    this.army = s.army;
-    this.hpScale = (1 + 0.15 * (m.level - 1)) * (this.hard ? 1.25 : 1);
-    this.dmgScale = (1 + 0.09 * (m.level - 1)) * (this.hard ? 1.25 : 1);
+    this.stats = { ...s.hero };
+    this.army = { ...s.army };
+    this.empire = m.empire;
+    this.seed = s.seed ?? 7;
+    this.grow(m.level);
     this.lives = this.hard ? LIVES - 1 : LIVES;
     this.guard = s.hero.guard;
     this.pilums = s.hero.pilums;
@@ -145,18 +152,23 @@ export class World {
 
   // ---------------------------------------------------------------- helpers
 
+  private grow(level: number): void {
+    this.hpScale = (1 + 0.15 * (level - 1)) * (this.hard ? 1.25 : 1);
+    this.dmgScale = (1 + 0.09 * (level - 1)) * (this.hard ? 1.25 : 1);
+  }
+
   ev(k: EventKind, x = this.hero.x, z = this.hero.z, y = 1, n = 0, s = ''): void { this.events.push({ k, x, y, z, n, s }); }
 
   spawn(kind: Kind, side: Side, x: number, z: number): Unit {
     const b = UNITS[kind];
-    const foe = side === 1, lv = 1 + 0.12 * (this.army.level - 1);
+    const foe = side === 1, lv = (1 + 0.12 * (this.army.level - 1)) * this.drill;
     const own = kind === 'legion' || kind === 'archer' || kind === 'rider';
     const hp = b.hp * (foe ? this.hpScale : own ? lv : kind === 'king' ? 1 + 0.12 * (this.m.level - 1) : 1);
     const u: Unit = {
       id: this.nextId++, kind, side, x, z, y: 0, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, yaw: foe ? Math.PI : 0, r: b.r, hp, maxHp: hp,
       speed: b.speed * (foe || own ? this.rng.range(0.93, 1.07) : 1), dmg: b.dmg * (foe ? this.dmgScale : own ? lv : 1), reach: b.reach,
       act: 'idle', at: 0, dur: 0, cool: this.rng.range(0, b.cool), think: this.rng.next() * 0.25, target: -1, asleep: false, post: false, flash: 0,
-      blocking: false, slide: 0, slideDir: 1, trampled: 0, gallop: 0, burn: 0, cold: 0, slot: 0, gone: false, move: null, boss: null, phase2: false, summons: 0, tx: 0, tz: 0,
+      blocking: false, slide: 0, slideDir: 1, trampled: 0, gallop: 0, burn: 0, cold: 0, slot: 0, gone: false, empire: this.empire, move: null, boss: null, phase2: false, summons: 0, tx: 0, tz: 0,
     };
     this.units.push(u);
     this.byId.set(u.id, u);
@@ -234,7 +246,7 @@ export class World {
     if (!this.waveOn) return g(this.wave < 0 ? 'Get ready! They are coming!' : 'Get ready for the next wave!', 0, this.gates[0]!.z - 20, false);
     let near: Unit | undefined, best = 1e9;
     for (const u of left) { const d = dist(u.x, u.z, 0, this.gates[0]!.z); if (d < best) { best = d; near = u; } }
-    return g(`Protect the ${this.m.type === 'endless' ? 'eagle' : 'king'}! ${left.length} enemies left`, near?.x ?? 0, near?.z ?? 0, !!near);
+    return g(this.m.type === 'endless' ? `Wave ${this.wave + 1}: ${left.length} enemies left` : `Protect the king! ${left.length} enemies left`, near?.x ?? 0, near?.z ?? 0, !!near);
   }
 
   useHint(): 'mount' | 'dismount' | 'whistle' | 'ballista' | 'leave' {
@@ -247,6 +259,7 @@ export class World {
   // ---------------------------------------------------------------- one step
 
   step(dt: number, i: Input): void {
+    if (this.offer) return;
     this.t += dt;
     if (this.phase !== 'play') this.phaseT += dt;
     this.stepHero(dt, i);
@@ -488,14 +501,14 @@ export class World {
   }
 
   /** Brings back a part of the lost soldiers. */
+  private recruit(kind: Kind, x: number, z: number): void { const slot = this.freeSlot(); this.spawn(kind, 0, x, z).slot = slot; }
   private reinforce(part: number, x: number, z: number): void {
     let n = 0;
     for (const [kind, want] of [['legion', this.army.legion], ['archer', this.army.archers], ['rider', this.army.riders]] as [Kind, number][]) {
       const have = this.units.filter((u) => u.side === 0 && u.kind === kind && this.alive(u)).length;
       const add = Math.ceil((want - have) * part);
       for (let i = 0; i < add; i++, n++) {
-        const u = this.spawn(kind, 0, x + ((n % 6) - 2.5) * 1.7, z - Math.floor(n / 6) * 1.8);
-        u.slot = this.freeSlot();
+        this.recruit(kind, x + ((n % 6) - 2.5) * 1.7, z - Math.floor(n / 6) * 1.8);
       }
     }
     for (const u of this.allies()) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.5);
@@ -1040,8 +1053,10 @@ export class World {
     const u = this.spawn('boss', 1, x, z);
     u.boss = d;
     const f = this.hard ? 1.25 : 1;
-    u.hp = u.maxHp = d.hp * f;
-    u.dmg = d.dmg * (this.hard ? 1.25 : 1);
+    // In the endless battle the wave makes a chief strong, and not his place in the campaign.
+    const endless = this.m.type === 'endless';
+    u.hp = u.maxHp = endless ? 1200 * this.hpScale : d.hp * f;
+    u.dmg = endless ? 14 * this.dmgScale : d.dmg * f;
     u.speed = d.speed;
     u.r = d.body === 'elephant' ? 2.4 : d.body === 'rider' ? 1.1 : 0.6 * d.scale;
     u.reach = d.body === 'elephant' ? 4.6 : 2 + d.scale * 0.7;
@@ -1393,7 +1408,33 @@ export class World {
     if (f.up >= 1) this.finish('won');
   }
 
-  protected waveAt(n: number): Wave | null { return this.m.waves[n] ?? null; }
+  private waveAt(n: number): Wave | null { return this.m.type === 'endless' ? foreverWave(n, new Rng(this.seed + n * 7919)) : this.m.waves[n] ?? null; }
+
+  /** Takes one of the offered gifts, and the battle goes on. */
+  take(id: BoonId): void {
+    if (!this.offer?.some((b) => b.id === id)) return;
+    this.offer = null;
+    this.taken[id] = (this.taken[id] ?? 0) + 1;
+    const h = this.hero, s = this.stats, a = this.army, g = this.gates[0]!, z = g.z + 8;
+    const join = (kind: Kind, n: number) => { for (let i = 0; i < n; i++) this.recruit(kind, (i - (n - 1) / 2) * 1.8, z); };
+    switch (id) {
+      case 'legion': a.legion += 4; join('legion', 4); break;
+      case 'archers': a.archers += 3; join('archer', 3); break;
+      case 'riders': a.riders += 2; join('rider', 2); break;
+      case 'drill': this.drill *= 1.25; for (const u of this.allies()) { u.hp *= 1.25; u.maxHp *= 1.25; u.dmg *= 1.25; } break;
+      case 'blade': s.dmg *= 1.18; break;
+      case 'heart': s.maxHp *= 1.2; h.maxHp = s.maxHp; h.hp = h.maxHp; break;
+      case 'shield': s.guard *= 1.3; this.guard = s.guard; break;
+      case 'gate': g.maxHp *= 1.25; g.hp = g.maxHp; break;
+      case 'spears': s.pilums += 2; s.pilumDmg *= 1.25; this.pilums = s.pilums; break;
+      case 'fury': s.furyGain *= 1.25; this.furyMeter = 100; break;
+      case 'hooves': s.trample += 35; break;
+      case 'life': this.lives++; break;
+      case 'eagle': if (this.king) { this.king.maxHp *= 1.25; this.king.hp = this.king.maxHp; } break;
+    }
+    this.ev('boon', h.x, h.z, 1);
+  }
+  private drill = 1;
 
   private stepWaves(dt: number): void {
     if (!this.waveOn) {
@@ -1403,6 +1444,8 @@ export class World {
       if (!w) { this.finish('won'); return; }
       this.wave++;
       this.waveOn = true;
+      if (this.m.type === 'endless') this.grow(foreverLevel(this.wave));
+      this.empire = w.empire ?? this.m.empire;
       this.ev('wave', this.hero.x, this.hero.z, 1, this.wave + 1);
       const z = this.bound.z0 + 6;
       let i = 0;
@@ -1419,8 +1462,9 @@ export class World {
     if (this.units.some((u) => u.side === 1 && this.alive(u))) return;
     this.waveOn = false;
     this.boss = null;
-    const more = !!this.waveAt(this.wave + 1);
-    this.waveT = more ? 7 : 1.6;
+    const more = !!this.waveAt(this.wave + 1), endless = this.m.type === 'endless';
+    this.waveT = endless ? 5 : more ? 7 : 1.6;
+    if (endless) { const gifts = threeBoons(this.taken, this.rng); this.offer = gifts.length ? gifts : null; }
     for (const g of this.gates) g.hp = Math.min(g.maxHp, g.hp + g.maxHp * 0.4);
     if (this.king) this.king.hp = Math.min(this.king.maxHp, this.king.hp + this.king.maxHp * 0.25);
     this.reinforce(0.6, 0, this.gates[0]!.z + 8);

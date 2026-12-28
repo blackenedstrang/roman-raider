@@ -158,8 +158,8 @@ vite.config.ts.timestamp-*
 
 # Roman Raider
 dist/
-dist-single/
 test-results/
 playwright-report/
 e2e/shots/
 .wrangler/
+single/

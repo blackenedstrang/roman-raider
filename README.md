@@ -1,6 +1,6 @@
 # Roman Raider
 
-A 3D game for the iPad and the PC. You are a Roman soldier with a horse and an army. You raid the castles of other empires, protect the castle of your king, and collect gold. [docs/DESIGN.md](docs/DESIGN.md) holds the wishes of the young designer and the plan.
+A 3D game for the iPad and the PC. You are a Roman soldier with a horse and an army. You raid the castles of other empires, protect the castle of your king, and collect gold for loads of accessories. In the end the old king gives you his crown, and you protect your kingdom forever. [docs/DESIGN.md](docs/DESIGN.md) holds the wishes of the young designer and the plan.
 
 The game runs in the browser and works without the internet after the first visit. Older versions stay online, for example at `/v0.1/`. [docs/DEPLOY.md](docs/DEPLOY.md) shows how to put it on Cloudflare.
 
@@ -29,6 +29,7 @@ npm run dev       # play while you work
 npm test          # rules, and a robot that plays the missions without pictures
 npm run build     # type check and build into dist/
 npm run preview   # serve dist/ on http://localhost:4173
+npm run single    # the whole game in one HTML file: single/roman-raider.html
 npm run e2e       # browser tests (once before: npx playwright install chromium)
 ```
 

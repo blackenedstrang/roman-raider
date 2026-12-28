@@ -3,6 +3,9 @@ import { expect, open, test } from './fixtures';
 test('a finger starts the first battle, moves the hero, and swings the sword', async ({ page }) => {
   await open(page);
   await page.tap('.title .go');
+  // The king speaks first.
+  await expect(page.locator('.talk')).toContainText('I am the king of Rome');
+  for (let i = 0; i < 5; i++) await page.tap('.talk');
   // On the map only the first place is open.
   await expect(page.locator('.place:not([disabled])')).toHaveCount(1);
   await page.locator('.place:not([disabled]) i').tap();
@@ -42,6 +45,8 @@ test('a victory gives stars and gold, and the browser keeps them', async ({ page
   const gold = await page.evaluate(() => window.game.save.gold);
   expect(gold).toBeGreaterThan(100);
   await page.locator('.sheet .go').tap();
+  // This test began in the battle, so the first scene of the story still waits.
+  await page.tap('.skip');
   await expect(page.locator('.place:not([disabled])')).toHaveCount(2);
   await page.reload();
   await expect(page.locator('.logo')).toBeVisible({ timeout: 60_000 });
@@ -52,6 +57,7 @@ test('the armory sells a sword and trains the army', async ({ page }) => {
   await open(page);
   await page.evaluate(() => { window.game.save.gold = 400; });
   await page.tap('.title .go');
+  await page.tap('.skip');
   await page.getByRole('button', { name: 'Armory' }).tap();
   await expect(page.locator('.ware')).toHaveCount(11);
   await page.locator('.ware[aria-label="Fire sword"]').tap();
@@ -71,6 +77,31 @@ test('every mission of the campaign starts and draws its first pictures', async 
     await page.evaluate((m) => window.game.start(m), id);
     await expect.poll(() => page.evaluate(() => window.game.world().t)).toBeGreaterThan(0.2);
   }
+});
+
+test('the old king gives the crown, and the kingdom stands until the eagle falls', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { for (const m of ['bandits', 'gauls', 'night', 'carthage', 'egypt', 'siege', 'sparta', 'vikings', 'persia', 'dark']) window.game.save.stars[m] = 1; });
+  await page.tap('.title .go');
+  await expect(page.locator('.talk')).toContainText('Malachar has fallen');
+  for (let i = 0; i < 3; i++) await page.tap('.talk');
+  await expect(page.locator('.talk')).toContainText('Take my crown');
+  for (let i = 0; i < 3; i++) await page.tap('.talk');
+  await expect(page.locator('.rank')).toHaveText('King of Rome');
+  expect(await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('roman-raider')!); return [s.king, s.worn.helmet, s.owned]; })).toEqual([true, 'crown', ['crown']]);
+  await page.getByRole('button', { name: 'Defend your kingdom' }).tap();
+  await page.locator('.sheet .go').tap();
+  // The test beats the first wave at once, takes a gift, and lets the eagle fall.
+  await page.evaluate(() => { const w = window.game.world(); w.waveT = 0; });
+  await expect.poll(() => page.evaluate(() => window.game.world().waveOn)).toBe(true);
+  await page.evaluate(() => { for (const u of window.game.world().units) if (u.side === 1) u.gone = true; });
+  await expect(page.locator('.card')).toHaveCount(3);
+  await page.locator('.card').first().tap();
+  await expect.poll(() => page.evaluate(() => window.game.state())).toBe('play');
+  await page.evaluate(() => { const w = window.game.world(), k = w.king!; w.hurt(k, 1e6, 0, 0, { heavy: false, knock: 0, by: null }); });
+  await expect(page.locator('.sheet h2')).toHaveText('The eagle has fallen');
+  await expect(page.locator('.waves b')).toHaveText('1');
+  expect(await page.evaluate(() => window.game.save.best.normal)).toBe(1);
 });
 
 test('the list of versions opens, and each old version starts', async ({ page, request }) => {

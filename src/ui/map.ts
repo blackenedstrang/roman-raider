@@ -33,7 +33,7 @@ function land(): SVGSVGElement {
     <rect x="6" y="6" width="988" height="548" fill="none" stroke="#7a4a20" stroke-width="6"/><rect x="14" y="14" width="972" height="532" fill="none" stroke="#e0ac3c" stroke-width="2"/>`, '0 0 1000 560', 'land');
 }
 
-export function mapPage(o: { won: Record<string, number>; gold: number; news: boolean; pick: (m: Mission) => void; armory: Go; back: Go; extra?: HTMLElement | null }): HTMLElement {
+export function mapPage(o: { won: Record<string, number>; gold: number; news: boolean; pick: (m: Mission) => void; armory: Go; back: Go; rank: string; best: number; reign: Go | null }): HTMLElement {
   const next = nextMission(o.won);
   const places = MISSIONS.map((m, i) => {
     const open = isOpen(m.id, o.won), had = o.won[m.id] ?? 0, [x, y] = AT[m.id]!;
@@ -41,6 +41,6 @@ export function mapPage(o: { won: Record<string, number>; gold: number; news: bo
       h('i', null, icon(!open ? 'lock' : m.type === 'raid' ? 'castle' : 'shield')), h('b', null, `${i + 1}`), h('span', null, open ? m.name : '?'), had ? stars(had) : null);
   });
   return h('div.page.map', null, h('div.chart', null, land(), ...places),
-    h('div.bar1', null, h('button.btn2.quiet', { type: 'button', onclick: o.back }, 'Back'), h('div.gold', null, icon('coin'), String(o.gold))),
-    h('div.bar2', null, o.extra, h(`button.btn2${o.news ? '.new' : ''}`, { type: 'button', onclick: o.armory }, 'Armory'), next && isOpen(next.id, o.won) ? h('button.go', { type: 'button', onclick: () => o.pick(next) }, 'Next battle') : null));
+    h('div.bar1', null, h('button.btn2.quiet', { type: 'button', onclick: o.back }, 'Back'), h('div.rank', null, icon(o.reign ? 'crown' : 'eagle'), o.rank), h('div.gold', null, icon('coin'), String(o.gold))),
+    h('div.bar2', null, o.reign && o.best ? h('div.best', null, `Record: ${o.best} ${o.best === 1 ? 'wave' : 'waves'}`) : null, h(`button.btn2${o.news ? '.new' : ''}`, { type: 'button', onclick: o.armory }, 'Armory'), next && isOpen(next.id, o.won) ? h('button.go', { type: 'button', onclick: () => o.pick(next) }, 'Next battle') : null, o.reign ? h('button.go', { type: 'button', onclick: o.reign }, 'Defend your kingdom') : null));
 }

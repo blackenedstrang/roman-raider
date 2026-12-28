@@ -48,6 +48,8 @@ export interface Unit {
   burn: number; cold: number;
   slot: number;
   gone: boolean;
+  /** The empire of an enemy. In the endless battle each wave comes from another one. */
+  empire: string;
   /** The special move that a boss makes now. */
   move: MoveName | null;
   boss: BossDef | null;
@@ -107,7 +109,7 @@ export interface ArmyStats { legion: number; archers: number; riders: number; le
 export type Theme = 'forest' | 'coast' | 'desert' | 'marble' | 'snow' | 'steppe' | 'rome' | 'night' | 'dark';
 
 export interface Group { x: number; z: number; kinds: Partial<Record<Kind, number>> }
-export interface Wave { kinds: Partial<Record<Kind, number>>; boss?: string }
+export interface Wave { kinds: Partial<Record<Kind, number>>; boss?: string; empire?: string }
 export interface Mission {
   id: string;
   type: 'raid' | 'defend' | 'endless';
