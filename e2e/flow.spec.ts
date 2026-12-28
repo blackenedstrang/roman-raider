@@ -96,12 +96,16 @@ test('the old king gives the crown, and the kingdom stands until the eagle falls
   await expect.poll(() => page.evaluate(() => window.game.world().waveOn)).toBe(true);
   await page.evaluate(() => { for (const u of window.game.world().units) if (u.side === 1) u.gone = true; });
   await expect(page.locator('.card')).toHaveCount(3);
+  // The browser keeps the gold and the record after each wave, so nobody loses them when the page closes.
+  const early = await page.evaluate(() => { const g = window.game, s = JSON.parse(localStorage.getItem('roman-raider')!); return { best: s.best.normal, gold: s.gold, rest: s.gold - g.world().gold }; });
+  expect(early.best).toBe(1); expect(early.gold).toBeGreaterThan(0);
   await page.locator('.card').first().tap();
   await expect.poll(() => page.evaluate(() => window.game.state())).toBe('play');
   await page.evaluate(() => { const w = window.game.world(), k = w.king!; w.hurt(k, 1e6, 0, 0, { heavy: false, knock: 0, by: null }); });
   await expect(page.locator('.sheet h2')).toHaveText('The eagle has fallen');
   await expect(page.locator('.waves b')).toHaveText('1');
   expect(await page.evaluate(() => window.game.save.best.normal)).toBe(1);
+  expect(await page.evaluate(() => window.game.save.gold - window.game.world().gold)).toBe(early.rest);
   // A new start from the pause page keeps the gold and the record, also when the player changes the difficulty in between.
   await page.getByRole('button', { name: 'Defend again' }).tap();
   const gold = await page.evaluate(() => { const g = window.game; g.save.hard = true; g.world().wave = 5; g.world().waveT = 99; g.world().gold = 500; return g.save.gold; });

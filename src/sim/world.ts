@@ -1169,7 +1169,10 @@ export class World {
       this.set(u, 'special', 1);
       d.guards.forEach((k, i) => {
         for (let j = 0; j < 2; j++) {
-          const a = (i * 2 + j) * 1.7, s = this.spawn(k, 1, u.x + Math.cos(a) * 5, u.z + Math.sin(a) * 5);
+          // The guards come next to their chief, on his side of walls and closed gates.
+          const a = (i * 2 + j) * 1.7, p = { x: u.x + Math.cos(a) * 5, z: u.z + Math.sin(a) * 5, r: UNITS[k].r, y: 0 };
+          if (!this.walled(u, p)) this.pushOut(p, 1);
+          const s = this.walled(u, p) ? this.spawn(k, 1, u.x + Math.cos(a) * 0.5, u.z + Math.sin(a) * 0.5) : this.spawn(k, 1, p.x, p.z);
           this.unstick(s);
         }
       });
@@ -1464,7 +1467,8 @@ export class World {
     this.boss = null;
     const more = !!this.waveAt(this.wave + 1), endless = this.m.type === 'endless';
     this.waveT = endless ? 5 : more ? 7 : 1.6;
-    if (endless) { const gifts = threeBoons(this.taken, this.rng); this.offer = gifts.length ? gifts : null; }
+    // A hero who fell with his last life gets no gift, because the reign ends now.
+    if (endless && (this.alive(this.hero) || this.lives > 0)) { const gifts = threeBoons(this.taken, this.rng); this.offer = gifts.length ? gifts : null; }
     for (const g of this.gates) g.hp = Math.min(g.maxHp, g.hp + g.maxHp * 0.4);
     if (this.king) this.king.hp = Math.min(this.king.maxHp, this.king.hp + this.king.maxHp * 0.25);
     this.reinforce(0.6, 0, this.gates[0]!.z + 8);

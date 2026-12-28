@@ -91,6 +91,7 @@ function start(m: Mission): void {
   mission = m; robot = null;
   world = new World(m, { hero: heroStats(save.worn, save.owned), army: { ...save.army }, hard: save.hard, seed: Date.now() });
   stage.load(world, dress());
+  banked = { gold: 0, kills: 0, best: save.best[world.hard ? 'hard' : 'normal'] };
   show(null); hud.reset(); setState('play');
   sound.setMood('battle'); sound.fx('horn');
   controls.order = 'follow'; lesson = 0; lessonT = 0; stop = slow = 0; endT = giftT = 0;
@@ -100,10 +101,13 @@ function start(m: Mission): void {
 function pause(): void { if (state !== 'play') return; if (world.phase !== 'play') { finish(); return; } setState('pause'); sound.fx('click'); paused(); }
 function paused(): void { show(pausePage({ go: click(() => { show(null); setState('play'); }), again: click(() => { if (mission.type === 'endless') bank(); start(mission); }), settings: click(() => settings(paused)), quit: click(() => { if (mission.type === 'endless') reignOver(); else map(); }) })); }
 
-/** Keeps the gold and the record of a reign. All gold stays, because each reign ends. */
+/** What `bank` stored of this reign before, and the record when it began. */
+let banked = { gold: 0, kills: 0, best: 0 };
+/** Keeps the gold and the record of a reign: after each wave, when the page hides, and at the end. It counts nothing twice. */
 function bank(): { waves: number; gift: number; best: number; record: boolean } {
-  const k = world.hard ? 'hard' : 'normal', waves = world.wave + (world.waveOn ? 0 : 1), gift = tribute(waves, world.hard), record = waves > save.best[k];
-  save.best[k] = Math.max(save.best[k], waves); save.gold += world.gold + gift; save.kills += world.kills;
+  const k = world.hard ? 'hard' : 'normal', waves = world.wave + (world.waveOn ? 0 : 1), gift = tribute(waves, world.hard), record = waves > banked.best, gold = world.gold + gift;
+  save.best[k] = Math.max(save.best[k], waves); save.gold += gold - banked.gold; save.kills += world.kills - banked.kills;
+  banked.gold = gold; banked.kills = world.kills;
   keep();
   return { waves, gift, best: save.best[k], record };
 }
@@ -166,6 +170,7 @@ function react(e: Ev): void {
   if (state === 'menu') return;
   hud.react(e, world);
   const far = clamp((dist(e.x, e.z, world.hero.x, world.hero.z) - 6) / 45, 0, 1);
+  if (e.k === 'waveclear' && mission.type === 'endless') bank();
   if (e.k === 'coin') coins++;
   if (!(e.k === 'hit' && e.s === 'n') && e.k !== 'roar') sound.fx(LOUD[e.k] ?? e.k, far, e.k === 'coin' ? coins : e.k === 'order' ? (e.s === 'charge' ? 1 : e.s === 'wall' ? 2 : 0) : e.n);
   if (e.k === 'roar') sound.fx('roar', e.n ? 0.55 : 0);
@@ -214,7 +219,7 @@ function advance(dt: number, input: () => ReturnType<Robot['think']>): void {
 }
 
 for (const n of ['pointerdown', 'keydown'] as const) addEventListener(n, () => sound.wake(), { capture: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.pause(true); } else sound.pause(false); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mission.type === 'endless' && (state === 'play' || state === 'pause' || state === 'boon')) bank(); pause(); sound.pause(true); } else sound.pause(false); });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 keep();
 menu();

@@ -65,6 +65,20 @@ describe('the kingdom forever', () => {
   });
   it('offers a gift only as often as it is permitted', () => { const taken = Object.fromEntries(BOONS.map((b) => [b.id, b.most])); expect(threeBoons(taken, new Rng(1))).toEqual([]); delete taken.life; expect(threeBoons(taken, new Rng(1)).map((b) => b.id)).toEqual(['life']); });
   it('does not change the saved army or the gear of the hero', () => { const army = baseArmy(), hero = baseStats(), w = new World(forever(), { hero, army }); w.offer = BOONS; w.take('legion'); w.offer = BOONS; w.take('blade'); expect(army).toEqual(baseArmy()); expect(hero).toEqual(baseStats()); });
+  it('offers no gift to a hero who fell with his last life', () => {
+    for (const lives of [0, 1]) {
+      const w = rich(); w.wave = 2; w.waveOn = true; w.units = w.units.filter((u) => u.side === 0); w.lives = lives + 1;
+      w.hurt(w.hero, 1e6, 0, 0, { heavy: false, knock: 0, by: null }); w.step(1 / 60, noInput()); expect(w.waveOn).toBe(false); expect(!!w.offer).toBe(lives > 0);
+    }
+  });
+  it('lets a chief call his guards only on his side of the closed gate', () => {
+    for (let seed = 1; seed < 6; seed++) {
+      const w = new World(forever(), { hero: baseStats(), army: { ...baseArmy(), legion: 0, archers: 0 }, seed }), g = w.gates[0]!; w.units = [w.hero, w.king!]; w.wave = 0; w.waveOn = true; w.hero.z = g.z - 8;
+      const u = w.spawnBoss('khefru', 0, g.z - 3); u.hp = u.maxHp * 0.7; u.cool = 0;
+      for (let i = 0; i < 90 && u.summons === 0; i++) w.step(1 / 60, noInput());
+      expect(u.summons).toBe(1); const guards = w.units.filter((v) => v.side === 1 && v !== u); expect(guards.length).toBeGreaterThan(1); for (const v of guards) expect(v.z).toBeLessThan(g.z);
+    }
+  });
   it('stands for some waves with good gear, and falls one day', () => {
     const w = rich(), r = new Robot(); for (let i = 0; i < 60 * 60 * 60 && w.phase === 'play'; i++) { if (w.offer) w.take(w.offer[0]!.id); w.step(1 / 60, r.think(w, 1 / 60)); w.events.length = 0; }
     expect(w.phase).toBe('lost'); expect(w.wave).toBeGreaterThan(8); expect(w.wave).toBeLessThan(50);
