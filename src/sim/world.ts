@@ -87,7 +87,7 @@ export class World {
     this.stats = s.hero;
     this.army = s.army;
     this.hpScale = (1 + 0.15 * (m.level - 1)) * (this.hard ? 1.25 : 1);
-    this.dmgScale = (1 + 0.09 * (m.level - 1)) * (this.hard ? 1.35 : 1);
+    this.dmgScale = (1 + 0.09 * (m.level - 1)) * (this.hard ? 1.25 : 1);
     this.lives = this.hard ? LIVES - 1 : LIVES;
     this.guard = s.hero.guard;
     this.pilums = s.hero.pilums;
@@ -135,7 +135,7 @@ export class World {
           u.post = true; u.y = WALL_H; u.asleep = false;
         }
       });
-      if (m.ram) this.ram = { x: 0, z: first.z0 - 62, ring: 0, t: 0, moving: false, hit: 0 };
+      if (m.ram) this.ram = { x: -7, z: first.z0 - 62, ring: 0, t: 0, moving: false, hit: 0 };
     } else {
       this.king = this.spawn(m.type === 'endless' ? 'eagle' : 'king', 0, 0, last.z1 - 17);
       this.king.yaw = Math.PI;
@@ -151,12 +151,12 @@ export class World {
     const b = UNITS[kind];
     const foe = side === 1, lv = 1 + 0.12 * (this.army.level - 1);
     const own = kind === 'legion' || kind === 'archer' || kind === 'rider';
-    const hp = b.hp * (foe ? this.hpScale : own ? lv : 1);
+    const hp = b.hp * (foe ? this.hpScale : own ? lv : kind === 'king' ? 1 + 0.12 * (this.m.level - 1) : 1);
     const u: Unit = {
       id: this.nextId++, kind, side, x, z, y: 0, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, yaw: foe ? Math.PI : 0, r: b.r, hp, maxHp: hp,
       speed: b.speed * (foe || own ? this.rng.range(0.93, 1.07) : 1), dmg: b.dmg * (foe ? this.dmgScale : own ? lv : 1), reach: b.reach,
       act: 'idle', at: 0, dur: 0, cool: this.rng.range(0, b.cool), think: this.rng.next() * 0.25, target: -1, asleep: false, post: false, flash: 0,
-      blocking: false, slide: 0, slideDir: 1, trampled: 0, slot: 0, gone: false, move: null, boss: null, phase2: false, summons: 0, tx: 0, tz: 0,
+      blocking: false, slide: 0, slideDir: 1, trampled: 0, burn: 0, cold: 0, slot: 0, gone: false, move: null, boss: null, phase2: false, summons: 0, tx: 0, tz: 0,
     };
     this.units.push(u);
     this.byId.set(u.id, u);
@@ -256,6 +256,12 @@ export class World {
     for (const u of this.units) {
       u.flash = Math.max(0, u.flash - dt);
       u.trampled = Math.max(0, u.trampled - dt);
+      u.cold = Math.max(0, u.cold - dt);
+      if (u.burn > 0 && this.alive(u)) {
+        u.burn = Math.max(0, u.burn - dt);
+        u.hp -= this.stats.dmg * 0.35 * dt;
+        if (u.hp <= 0) this.die(u, this.hero, 0, 0, 0);
+      }
       if (u === this.hero) continue;
       u.at += dt;
       if (u.act === 'dead') { if (u.at > 2.4) u.gone = true; }
@@ -426,20 +432,41 @@ export class World {
     const dmg = this.stats.dmg * (heavy ? 1.8 : this.combo === 2 ? 1.1 : 1) * (this.mounted ? 1.15 + speed * 0.05 : 1) * (fury ? 2 : 1);
     const cos = this.mounted ? -0.5 : heavy ? -0.2 : 0.1;
     let any = false;
+    const struck: Unit[] = [];
     for (const u of this.units) {
       if (u.side === 0 || u.post || !this.alive(u)) continue;
       const dx = u.x - h.x, dz = u.z - h.z, d = Math.hypot(dx, dz);
       if (d - u.r > reach || this.walled(h, u)) continue;
       if (d > 0.8 + u.r && (dx * Math.sin(h.yaw) + dz * Math.cos(h.yaw)) / d < cos) continue;
       any = true;
-      this.hurt(u, dmg, h.x, h.z, { heavy: heavy || fury || speed > 9, knock: heavy ? 9 : 3.5, by: h });
+      if (this.hurt(u, dmg, h.x, h.z, { heavy: heavy || fury || speed > 9, knock: heavy ? 9 : 3.5, by: h })) struck.push(u);
     }
+    if (this.stats.power) this.magic(struck, dmg);
     for (const g of this.gates) {
       if (g.side === 0 || g.hp <= 0 || Math.abs(h.x) > GATE_HW + 1.5) continue;
       if (Math.abs(h.z - g.z) < reach + 1 && turnedTo(h, 0, g.z)) { any = true; this.hitGate(g, dmg * 0.6); }
     }
     for (const p of this.pots) if (p.alive && dist(p.x, p.z, h.x, h.z) < reach + 0.4) this.burst(p);
     if (any) this.ev(heavy ? 'heavy' : 'hit', h.x + Math.sin(h.yaw) * 1.6, h.z + Math.cos(h.yaw) * 1.6, 1.3, this.combo);
+  }
+
+  /** The power of a magic sword works on each enemy that the blow hit. */
+  private magic(struck: Unit[], dmg: number): void {
+    const p = this.stats.power;
+    for (const u of struck) {
+      if (p === 'fire') u.burn = 3;
+      else if (p === 'ice') u.cold = u.kind === 'boss' ? 1.2 : 2.6;
+    }
+    const from = struck[0];
+    if (p !== 'lightning' || !from) return;
+    let last = from, left = 3;
+    for (const u of this.units) {
+      if (left === 0) break;
+      if (u.side === 0 || struck.includes(u) || !this.alive(u) || dist(u.x, u.z, from.x, from.z) > 8) continue;
+      this.events.push({ k: 'zap', x: last.x, y: last.y + centre(last), z: last.z, n: u.id, s: `${u.x},${u.y + centre(u)},${u.z}` });
+      this.hurt(u, dmg * 0.5, last.x, last.z, { heavy: false, knock: 2, by: this.hero, shot: true });
+      last = u; left--;
+    }
   }
 
   hitGate(g: Gate, dmg: number): void {
@@ -596,7 +623,7 @@ export class World {
         this.hurt(h, u.dmg * 0.8, u.x, u.z, { heavy: false, knock: 0, by: u });
         o.speed *= 0.45;
       }
-      this.hurt(u, 14 + o.speed * 1.3 + this.stats.dmg * 0.4, h.x, h.z, { heavy: true, knock: 11, by: h, trample: true });
+      this.hurt(u, 14 + o.speed * 1.3 + this.stats.dmg * 0.4 + this.stats.trample, h.x, h.z, { heavy: true, knock: 11, by: h, trample: true });
       this.ev('trample', u.x, u.z, 0.8);
       if (HEAVY.has(u.kind)) o.speed *= 0.4;
     }
@@ -778,7 +805,7 @@ export class World {
   }
 
   private stepUnit(u: Unit, dt: number): void {
-    u.cool -= dt;
+    u.cool -= u.cold > 0 ? dt * 0.5 : dt;
     if (u.kind === 'eagle') return;
     if (this.phase !== 'play') {
       u.vx = u.vz = 0;
@@ -871,6 +898,7 @@ export class World {
   private walk(u: Unit, x: number, z: number, v: number, dt: number, turnBody = true): void {
     let a = Math.atan2(x - u.x, z - u.z);
     if (u.slide > 0) { u.slide -= dt; a += u.slideDir * 1.35; }
+    if (u.cold > 0) v *= 0.4;
     const f = 1 - Math.exp(-9 * dt);
     u.vx = lerp(u.vx, Math.sin(a) * v, f); u.vz = lerp(u.vz, Math.cos(a) * v, f);
     u.x += u.vx * dt; u.z += u.vz * dt;
@@ -900,7 +928,7 @@ export class World {
     const ranged = RANGED.has(u.kind), mounted = MOUNTED.has(u.kind);
     let range = u.side === 1 ? (this.m.type === 'raid' ? 34 : mounted ? 45 : 11) : this.order === 'charge' ? 60 : this.order === 'wall' ? 3.4 : 10;
     if (ranged) range = u.side === 0 && this.order === 'charge' ? 45 : u.reach + 1;
-    if (u.kind === 'king') range = 9;
+    if (u.kind === 'king') range = this.m.king === 2 ? 0 : 9;
     let best = -1, bs = range;
     const za = this.zone(u.x, u.z);
     for (const v of this.units) {
@@ -1008,7 +1036,7 @@ export class World {
     u.boss = d;
     const f = this.hard ? 1.25 : 1;
     u.hp = u.maxHp = d.hp * f;
-    u.dmg = d.dmg * (this.hard ? 1.3 : 1);
+    u.dmg = d.dmg * (this.hard ? 1.25 : 1);
     u.speed = d.speed;
     u.r = d.body === 'elephant' ? 2.4 : d.body === 'rider' ? 1.1 : 0.6 * d.scale;
     u.reach = d.body === 'elephant' ? 4.6 : 2 + d.scale * 0.7;
@@ -1245,7 +1273,8 @@ export class World {
         if (u.side === 0 && d < 12) own = true;
         if (u.side === 1 && d < 7) foe = true;
       }
-      if (own && !foe) { r.z = Math.min(goal, r.z + 3.4 * dt); r.moving = true; }
+      // It rolls beside the way and turns to the gate at the end.
+      if (own && !foe) { r.z = Math.min(goal, r.z + 3.4 * dt); r.x = -7 * clamp((goal - r.z) / 24, 0, 1); r.moving = true; }
       return;
     }
     r.t += dt;

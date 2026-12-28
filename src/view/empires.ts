@@ -1,6 +1,7 @@
 import type { Kind } from '../sim/types';
 import type { HorseLook } from './beasts';
 import { look, type Look } from './look';
+import type { Style } from './themes';
 
 /** The clothes of each empire. The first part is for all its soldiers, the rest changes it for one kind of soldier. */
 const BASE: Record<string, Partial<Look>> = {
@@ -42,5 +43,20 @@ export const kingLook = (age: number): Look => look({ armor: 'robe', tunic: 0x7a
 
 export const BOSS_LOOK: Record<string, Look> = {
   grix: look({ tunic: 0x6a2f20, trim: 0xd9a441, armor: 'fur', armorColor: 0x4a3424, helmet: 'wolf', helmetColor: 0x6a625a, beard: 0x1a100a, weapon: 'bigaxe', shield: 'none', capeKind: 'rags', cape: 0x3a2a20, wide: 1.18 }),
+  grix2: look({ tunic: 0x7a1f18, trim: 0xe0ac3c, armor: 'plate', armorColor: 0x5a4a40, helmet: 'wolf', helmetColor: 0x3a3230, beard: 0x1a100a, weapon: 'bigaxe', weaponColor: 0xe0c070, shield: 'none', capeKind: 'rags', cape: 0x5a1a14, wide: 1.22 }),
+  vercan: look({ tunic: 0x2f6a5a, trim: 0xe0b040, armor: 'fur', armorColor: 0x8a5a30, helmet: 'horned', helmetColor: 0xd8a83a, hair: 0xb8662a, beard: 0xc06a28, weapon: 'bigaxe', shield: 'none', capeKind: 'plain', cape: 0x2f6a5a, wide: 1.2 }),
+  hanno: look({ tunic: 0x6a2a8a, trim: 0xf0c040, armor: 'scales', armorColor: 0xe0b040, helmet: 'cone', helmetColor: 0xf0c040, skin: 0xb07a4a, beard: 0x18100c, weapon: 'spear', shield: 'round', shieldColor: 0x6a2a8a, capeKind: 'plain', cape: 0x6a2a8a }),
+  khefru: look({ tunic: 0xf4ecd8, trim: 0xf0c040, armor: 'scales', armorColor: 0xf0c040, helmet: 'nemes', helmetColor: 0x1f4fb0, skin: 0x9a6238, weapon: 'staff', weaponColor: 0x50e0ff, shield: 'none', capeKind: 'plain', cape: 0x2f8f9a }),
+  rider: look({ tunic: 0x18141a, trim: 0xc9402a, armor: 'plate', armorColor: 0x26222c, helmet: 'corinth', helmetColor: 0x2a2630, crest: 0xb02018, skin: 0x5a4a50, weapon: 'spatha', weaponColor: 0x9a8aa8, shield: 'spiked', shieldColor: 0x1a141c, capeKind: 'rags', cape: 0x5a0c10 }),
+  leonax: look({ tunic: 0x1d3f8f, trim: 0xf0c040, armor: 'muscle', armorColor: 0xe0a83a, helmet: 'corinth', helmetColor: 0xe0a83a, crest: 0xd8302a, weapon: 'spear', shield: 'hoplon', shieldColor: 0xb02018, capeKind: 'plain', cape: 0xb02018, wide: 1.12 }),
+  ragnar: look({ tunic: 0x3a5a7a, trim: 0xc0e0ff, armor: 'fur', armorColor: 0xd8e4f0, helmet: 'horned', helmetColor: 0x8fc8f0, hair: 0xe8f4ff, beard: 0xe8f4ff, skin: 0x9ac4e0, weapon: 'ice', weaponColor: 0x9fe0ff, shield: 'none', capeKind: 'fur', cape: 0x4a7aa8, wide: 1.25 }),
+  daraxes: look({ tunic: 0x8a1f58, trim: 0xf0c040, armor: 'scales', armorColor: 0xf0c040, helmet: 'turban', helmetColor: 0xf4ecd8, crest: 0xffffff, skin: 0xb8804e, beard: 0x140e0a, weapon: 'scimitar', shield: 'sun', shieldColor: 0x8a1f58, capeKind: 'plain', cape: 0x8a1f58 }),
+  malachar: look({ tunic: 0x1c121e, trim: 0xff5a2a, armor: 'plate', armorColor: 0x2c2634, helmet: 'dragon', helmetColor: 0x3a3040, crest: 0xff5a2a, skin: 0x6a5a68, weapon: 'flame', shield: 'none', capeKind: 'rags', cape: 0x7a1014, wide: 1.2 }),
 };
-export const BOSS_HORSE: Record<string, HorseLook> = {};
+export const BOSS_HORSE: Record<string, HorseLook> = {
+  rider: { coat: 0x141216, mane: 0x2a0c0c, cloth: 0x2a1018, trim: 0xc9402a, armor: 'dark', extra: 'flame' },
+  daraxes: { coat: 0xf2ece0, mane: 0xd8b040, cloth: 0x6a1a48, trim: 0xf0c040, armor: 'gold', extra: 'none' },
+};
+/** The castle of an empire that does not follow from its land. */
+export const FLAG: Partial<Record<string, number>> = { Carthage: 0x6a2a8a };
+export const CASTLE: Partial<Record<string, Style>> = { Gauls: 'stone' };

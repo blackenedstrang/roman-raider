@@ -93,6 +93,9 @@ export class Sound {
       case 'fury': this.tone(60, t, 1.2, 0.9, 'sawtooth', 240); this.hiss(t, 1.1, 0.7, 'bandpass', 300, 3200, 0.8, this.sfx, 0.3); this.brass(57, t, 1, 0.24, this.sfx); this.brass(64, t + 0.12, 0.9, 0.2, this.sfx); break;
       case 'order': this.brass(n === 1 ? 67 : 62, t, 0.16, 0.2, this.sfx); this.brass(n === 1 ? 74 : n === 2 ? 57 : 65, t + 0.17, 0.34, 0.22, this.sfx); break;
       case 'horn': this.horn(t); break;
+      case 'equip': this.clang(t, 0.5, 820, 0.4); this.tone(220, t, 0.1, 0.3, 'triangle', 110); break;
+      case 'buy': for (let i = 0; i < 5; i++) this.tone(1245 + i * 140, t + i * 0.05, 0.1, 0.13, 'square'); this.tone(2490, t + 0.27, 0.35, 0.14, 'square'); break;
+      case 'zap': this.hiss(t, 0.18, 0.5 * v, 'bandpass', 5200, 1400, 3); this.tone(1800, t, 0.16, 0.2 * v, 'sawtooth', 160); break;
       case 'bossin': this.brass(45, t, 1.3, 0.34, this.sfx); this.brass(46, t + 0.02, 1.3, 0.22, this.sfx); this.brass(39, t + 0.65, 1.5, 0.36, this.sfx); this.drum(t, 1, 80, this.sfx); this.drum(t + 0.65, 1, 70, this.sfx); break;
       case 'roar': this.tone(130, t, 0.8, 0.45 * v, 'sawtooth', 58); this.tone(97, t, 0.8, 0.4 * v, 'square', 46); this.hiss(t, 0.7, 0.45 * v, 'bandpass', 700, 220, 1.5, this.sfx, 0.08); break;
       case 'cheer': for (let i = 0; i < 5; i++) this.hiss(t + i * 0.07, 1.6, 0.12, 'bandpass', 600 + i * 330, 800 + i * 300, 3, this.sfx, 0.3); break;

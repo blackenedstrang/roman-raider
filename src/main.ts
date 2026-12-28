@@ -4,24 +4,27 @@ import './ui/style.css';
 import { Sound } from './audio';
 import { freshSave, loadSave, storeSave } from './core/save';
 import { clamp, dist } from './sim/math';
-import { baseStats } from './sim/gear';
-import { MISSIONS } from './sim/missions';
+import { baseStats, heroStats } from './sim/gear';
+import { MISSIONS, rewardOf } from './sim/missions';
 import { Robot } from './sim/robot';
 import type { Ev, Mission } from './sim/types';
 import { World } from './sim/world';
+import { armoryPage, fresh as news } from './ui/armory';
 import { Controls } from './ui/controls';
 import { h, svg } from './ui/dom';
 import { Hud } from './ui/hud';
+import { mapPage } from './ui/map';
 import { briefPage, pausePage, resultPage, settingsPage, titlePage, versionsPage } from './ui/pages';
 import { keepFresh } from './update';
-import { OUR_HORSE } from './view/empires';
-import { look } from './view/look';
+import { Showroom } from './view/showroom';
 import { Stage, type HeroDress } from './view/stage';
+import { dressOf } from './view/wardrobe';
 
-type State = 'menu' | 'play' | 'pause' | 'end';
+/** `hall` is the map and the armory, where no battle runs. */
+type State = 'menu' | 'hall' | 'play' | 'pause' | 'end';
 const $ = (id: string) => document.getElementById(id)!;
 const ui = $('ui'), save = loadSave(), sound = new Sound();
-const dress = (): HeroDress => ({ look: look({ capeKind: 'plain', helmet: 'centurion' }), horse: OUR_HORSE });
+const dress = (): HeroDress => dressOf(save.worn, save.owned);
 
 // `?low` draws less, for tests and old devices.
 const stage = new Stage($('game'), dress(), new URLSearchParams(location.search).has('low') ? 0 : 1);
@@ -33,6 +36,7 @@ const hud = new Hud(controls, () => pause());
 ui.append(hud.el, h('div.turnme', null, svg('<rect x="14" y="4" width="20" height="36" rx="3" fill="none" stroke="#f2c14a" stroke-width="3"/><path d="M38 30a18 18 0 0 1-12 13l4-6m-4 6 7 1" fill="none" stroke="#fff" stroke-width="3"/>'), 'Turn your device to the side'));
 
 let state: State = 'menu', world: World, robot: Robot | null = null, page: HTMLElement | null = null, mission: Mission = MISSIONS[0]!;
+let room: Showroom | null = null, inShop = false;
 let fresh: { check(): void } | null = null;
 let stop = 0, slow = 0, hoof = 0, endT = 0, lesson = 0, lessonT = 0, demoT = 0, coins = 0;
 
@@ -40,7 +44,7 @@ function show(p: HTMLElement | null): void { page?.remove(); page = p; if (p) ui
 const click = (f: () => void) => () => { sound.wake(); sound.fx('click'); f(); };
 function keep(): void { storeSave(save); sound.sound = save.sound; sound.music = save.music; sound.volumes(); controls.sens = save.sens; stage.shakeOn = save.shake; }
 function setState(s: State): void {
-  state = s; controls.active = s === 'play'; controls.clear();
+  state = s; inShop = false; controls.active = s === 'play'; controls.clear();
   hud.el.classList.toggle('on', s === 'play' || s === 'pause' || (s === 'end' && !page));
   if (s !== 'play') document.exitPointerLock?.();
 }
@@ -49,36 +53,49 @@ function setState(s: State): void {
 function menu(): void {
   setState('menu');
   fresh?.check();
-  world = new World(MISSIONS[0]!, { hero: { ...baseStats(), maxHp: 400 }, army: { legion: 12, archers: 4, riders: 2, level: 2 }, seed: 5 });
+  const won = MISSIONS.filter((m) => m.type === 'raid' && save.stars[m.id]), m = won[Math.floor(Math.random() * won.length)] ?? MISSIONS[0]!;
+  world = new World(m, { hero: { ...baseStats(), maxHp: 300 + m.level * 100, dmg: 14 + m.level * 3 }, army: { legion: 12, archers: 4, riders: 2, level: 2 }, seed: 5 });
   robot = new Robot(); demoT = 0;
   for (let i = 0; i < 60 * 11; i++) { world.step(1 / 60, robot.think(world, 1 / 60)); world.events.length = 0; }
   stage.load(world, dress());
   sound.setMood('camp');
   title();
 }
-function title(): void { show(titlePage({ king: save.king, play: click(() => brief(MISSIONS[0]!)), settings: click(() => settings(title)), versions: click(() => show(versionsPage(click(title)))) })); }
-function brief(m: Mission): void { show(briefPage(m, save.stars[m.id] ?? 0, { back: click(title), go: click(() => start(m)) })); }
+function title(): void { show(titlePage({ king: save.king, play: click(map), settings: click(() => settings(title)), versions: click(() => show(versionsPage(click(title)))) })); }
+function map(): void {
+  setState('hall'); fresh?.check(); sound.setMood('camp');
+  show(mapPage({ won: save.stars, gold: save.gold, news: news(save).length > 0, pick: (m) => click(() => brief(m))(), armory: click(() => shop()), back: click(menu) }));
+}
+function shop(): void {
+  setState('hall');
+  room ??= new Showroom(stage.renderer, dress()); room.dress(dress());
+  show(armoryPage(save, room, { back: click(map), keep, sound: (k) => { sound.wake(); sound.fx(k); } }));
+  inShop = true;
+}
+function brief(m: Mission): void { show(briefPage(m, save.stars[m.id] ?? 0, { back: click(map), go: click(() => start(m)) })); }
 function settings(back: () => void): void { show(settingsPage(save, { change: keep, back: click(back), wipe: () => { Object.assign(save, freshSave()); keep(); sound.fx('no'); menu(); } })); }
 
 function start(m: Mission): void {
   mission = m; robot = null;
-  world = new World(m, { hero: baseStats(), army: save.army, hard: save.hard, seed: Date.now() });
+  world = new World(m, { hero: heroStats(save.worn, save.owned), army: { ...save.army }, hard: save.hard, seed: Date.now() });
   stage.load(world, dress());
   show(null); hud.reset(); setState('play');
   sound.setMood('battle'); sound.fx('horn');
   controls.order = 'follow'; lesson = 0; lessonT = 0; stop = slow = 0; endT = 0;
+  if (!save.stars[m.id]) for (const [touch, keys] of TIPS[m.id] ?? []) hud.tell(touch, keys);
 }
 /** After the last blow there is nothing to pause: the result comes at once, so nobody can lose the gold. */
 function pause(): void { if (state !== 'play') return; if (world.phase !== 'play') { finish(); return; } setState('pause'); sound.fx('click'); paused(); }
-function paused(): void { show(pausePage({ go: click(() => { show(null); setState('play'); }), again: click(() => start(mission)), settings: click(() => settings(paused)), quit: click(menu) })); }
+function paused(): void { show(pausePage({ go: click(() => { show(null); setState('play'); }), again: click(() => start(mission)), settings: click(() => settings(paused)), quit: click(map) })); }
 
 function finish(): void {
-  const won = world.phase === 'won', reward = won ? mission.gold : 0;
+  const won = world.phase === 'won', reward = won ? rewardOf(mission, !!save.stars[mission.id], world.hard) : 0, before = news(save);
   save.gold += won ? world.gold + reward : Math.floor(world.gold / 2);
   save.kills += world.kills;
   if (won) { save.stars[mission.id] = Math.max(save.stars[mission.id] ?? 0, world.stars()); if (mission.type === 'raid') save.castles++; }
   keep();
-  show(resultPage(world, reward, { next: click(menu), again: click(() => start(mission)) }));
+  const things = news(save).filter((i) => !before.includes(i));
+  show(resultPage(world, reward, things.map((i) => i.name), { next: click(map), armory: click(shop), again: click(() => start(mission)) }));
   setState('end');
 }
 
@@ -92,6 +109,18 @@ const LESSONS: { touch: string; keys: string; done: (w: World) => boolean }[] = 
   { touch: 'Touch the flag to give an order: follow, charge, or shield wall.', keys: 'Press Q to give an order: follow, charge, or shield wall.', done: (w) => w.order !== 'follow' },
   { touch: 'Break the gate with your sword. Your men help you!', keys: 'Break the gate with your sword. Your men help you!', done: (w) => w.broken > 0 },
 ];
+/** What is new in a mission. The player reads it until the first victory there. */
+const TIPS: Record<string, [string, string?][]> = {
+  gauls: [['Stay near the battering ram. It rolls only when no enemy is close to it.'], ['A soldier with a big shield? Your third blow breaks his guard!']],
+  night: [['The big bows beside the gate are yours. Go near one and touch its button.', 'The big bows beside the gate are yours. Go near one and press E.'], ['Hit the red pots when enemies stand near them. Boom!']],
+  carthage: [['Elephants stamp on the red circle. Leave it quickly, and then hit back!']],
+  egypt: [['Archers stand on the walls. Throw your spears at them!']],
+  siege: [['Destroy the catapults first. Their rocks break the gate.']],
+  sparta: [['Spartans hide behind big shields. Ride into them, or use your third blow.']],
+  vikings: [['Ragnar is slow. Roll away when he jumps, and then hit him.']],
+  persia: [['Fight on your horse. The shah is too fast for your feet.']],
+  dark: [['Keep your fury for Malachar. When it burns, nobody can hurt you.']],
+};
 function teach(dt: number): void {
   if (mission.id !== 'bandits' || (save.stars.bandits ?? 0) > 0 || lesson >= LESSONS.length) return;
   const l = LESSONS[lesson]!;
@@ -140,6 +169,7 @@ function frame(now: number): void {
     hud.update(world, stage, real);
     if (world.phase !== 'play' && (endT += real) > (world.phase === 'won' ? 3.4 : 2.2) && !page) finish();
   }
+  if (state === 'hall') { if (inShop) room!.render(real, 0.56); return; }
   if (state === 'pause') return;
   stage.render(dt);
 }
@@ -157,7 +187,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 keep();
 menu();
 requestAnimationFrame((t) => { last = t; frame(t); $('loading').classList.add('off'); });
-if (import.meta.env.PROD && 'serviceWorker' in navigator) fresh = keepFresh('./sw.js', () => state !== 'menu');
+if (import.meta.env.PROD && 'serviceWorker' in navigator) fresh = keepFresh('./sw.js', () => state !== 'menu' && !(state === 'hall' && !inShop));
 
 /** The browser tests look at the game through this. */
 declare global { interface Window { game: { world: () => World; state: () => State; start: (id: string) => void; robot: (on: boolean) => void; win: () => void; save: typeof save } } }

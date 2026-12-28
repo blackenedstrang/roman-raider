@@ -21,11 +21,12 @@ export function briefPage(m: Mission, had: number, o: { go: Go; back: Go }): HTM
 }
 const aims = (m: Mission, w?: World) => { const full = w ? w.stars() >= 2 && w.lives >= (w.hard ? 2 : 3) : true, third = w ? (m.type === 'raid' ? w.chests.every((c) => c.open) : w.gates.every((g) => g.hp > 0)) : true, won = w ? w.phase === 'won' : true; const li = (ok: boolean, t: string) => h(ok ? 'li' : 'li.off', null, icon(ok ? 'star' : 'nostar'), t); return h('ul.goals', null, li(won, m.type === 'raid' ? 'Raise your flag in the castle' : 'Protect the king'), li(full, 'Do not fall once'), li(third, m.type === 'raid' ? `Find all ${m.chests.length} treasure chests` : 'Do not let them break the gate')); };
 export function pausePage(o: { go: Go; again: Go; settings: Go; quit: Go }): HTMLElement { return sheet(h('h2', null, 'Pause'), h('div.btns.center', null, button('Go on', o.go, 'go')), h('div.btns.center', null, button('Start again', o.again, 'btn2.quiet'), button('Settings', o.settings, 'btn2.quiet'), button('Leave the battle', o.quit, 'btn2.quiet'))); }
-export function resultPage(w: World, reward: number, o: { next: Go; again: Go }): HTMLElement {
+export function resultPage(w: World, reward: number, things: string[], o: { next: Go; again: Go; armory: Go }): HTMLElement {
   const won = w.phase === 'won', time = `${Math.floor(w.t / 60)}:${String(Math.floor(w.t % 60)).padStart(2, '0')}`;
   return sheet(h('h2', null, won ? 'Victory!' : 'The battle is lost'), won ? stars(w.stars(), true) : h('p', null, 'Rome was not built in a day. You keep half of the gold that you found.'), won ? aims(w.m, w) : null,
     h('div.facts', null, 'Enemies beaten', h('b', null, String(w.kills)), 'Time', h('b', null, time), 'Gold found', h('b', null, String(won ? w.gold : Math.floor(w.gold / 2))), ...(won ? ['Reward of the king', h('b', null, String(reward))] : []), h('span.sum', null, 'Your gold'), h('b.sum', null, `+${won ? w.gold + reward : Math.floor(w.gold / 2)}`)),
-    h('div.btns.center', null, button('Play again', o.again, 'btn2.quiet'), button('Go on', o.next, 'go')));
+    things.length ? h('p.unlock', null, `New in the armory: ${things.join(', ')}`) : null,
+    h('div.btns.center', null, button(won ? 'Play again' : 'Try again', o.again, 'btn2.quiet'), button('Armory', o.armory, 'btn2.quiet'), button('Go on', o.next, 'go')));
 }
 export function settingsPage(s: Save, o: { change: Go; back: Go; wipe: Go }): HTMLElement {
   const range = (k: 'sound' | 'music' | 'sens', lo: number, hi: number, name: string) => { const e = h<'input'>('input', { type: 'range', min: lo, max: hi, step: 0.05, 'aria-label': name }); e.value = String(s[k]); e.addEventListener('input', () => { s[k] = Number(e.value); o.change(); }); return e; };

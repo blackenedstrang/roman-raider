@@ -49,8 +49,8 @@ export function flagMaterial(c: number, mark: number, eagle = false): THREE.Shad
   });
 }
 
-export function buildCastle(w: World, style: Style, own: boolean): CastleView {
-  const k = SKIN[style], group = new THREE.Group(), stone = new Builder(), wood = new Builder(), plain = new Builder(), rng = new Rng(21);
+export function buildCastle(w: World, style: Style, own: boolean, flagColor?: number): CastleView {
+  const k = flagColor === undefined ? SKIN[style] : { ...SKIN[style], flag: flagColor }, group = new THREE.Group(), stone = new Builder(), wood = new Builder(), plain = new Builder(), rng = new Rng(21);
   const flames: THREE.Vector3[] = [], flags: THREE.ShaderMaterial[] = [], gates: GateView[] = [];
   const flagM = flagMaterial(k.flag, k.mark, style === 'rome'); flags.push(flagM);
   const flagG = new THREE.PlaneGeometry(1, 1, 10, 5); flagG.translate(0.5, 0, 0);

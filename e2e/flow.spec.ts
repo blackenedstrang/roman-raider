@@ -3,6 +3,9 @@ import { expect, open, test } from './fixtures';
 test('a finger starts the first battle, moves the hero, and swings the sword', async ({ page }) => {
   await open(page);
   await page.tap('.title .go');
+  // On the map only the first place is open.
+  await expect(page.locator('.place:not([disabled])')).toHaveCount(1);
+  await page.locator('.place:not([disabled]) i').tap();
   await expect(page.locator('.sheet h2')).toHaveText('The Bandit Fort');
   await page.tap('.sheet .go');
   await expect(page.locator('.hud.on')).toBeVisible();
@@ -38,9 +41,36 @@ test('a victory gives stars and gold, and the browser keeps them', async ({ page
   await expect(page.locator('.sheet h2')).toHaveText('Victory!', { timeout: 60_000 });
   const gold = await page.evaluate(() => window.game.save.gold);
   expect(gold).toBeGreaterThan(100);
+  await page.locator('.sheet .go').tap();
+  await expect(page.locator('.place:not([disabled])')).toHaveCount(2);
   await page.reload();
   await expect(page.locator('.logo')).toBeVisible({ timeout: 60_000 });
   expect(await page.evaluate(() => [window.game.save.gold, window.game.save.stars.bandits])).toEqual([gold, expect.any(Number)]);
+});
+
+test('the armory sells a sword and trains the army', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { window.game.save.gold = 400; });
+  await page.tap('.title .go');
+  await page.getByRole('button', { name: 'Armory' }).tap();
+  await expect(page.locator('.ware')).toHaveCount(11);
+  await page.locator('.ware[aria-label="Fire sword"]').tap();
+  await expect(page.locator('.about')).toContainText('The Riders of Persia');
+  await page.locator('.ware[aria-label="Long sword"]').tap();
+  await page.getByRole('button', { name: 'Buy for 250' }).tap();
+  await expect(page.locator('.ware[aria-label="Long sword"] .worn')).toBeVisible();
+  await page.getByRole('tab', { name: 'Army' }).tap();
+  await page.getByRole('button', { name: 'Legionaries for 120 gold' }).tap();
+  await expect(page.locator('.troop h3').first()).toHaveText('Legionaries: 10');
+  expect(await page.evaluate(() => { const s = window.game.save; window.game.start('bandits'); const w = window.game.world(); return [s.gold, s.owned, w.stats.dmg, w.army.legion]; })).toEqual([30, ['spatha'], 19, 10]);
+});
+
+test('every mission of the campaign starts and draws its first pictures', async ({ page }) => {
+  await open(page);
+  for (const id of ['gauls', 'night', 'carthage', 'egypt', 'siege', 'sparta', 'vikings', 'persia', 'dark']) {
+    await page.evaluate((m) => window.game.start(m), id);
+    await expect.poll(() => page.evaluate(() => window.game.world().t)).toBeGreaterThan(0.2);
+  }
 });
 
 test('the list of versions opens, and each old version starts', async ({ page, request }) => {
