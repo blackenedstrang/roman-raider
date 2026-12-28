@@ -39,7 +39,7 @@ export function armor(b: Builder, l: Look): void {
     b.add(gown('robehem', [[0.284, 0.252], [0.289, 0.256], [0.286, 0.3], [0.279, 0.304]], 0.82, seg, fold), t, NO, NO, [w * 1.004, 1, w * 1.004], { ...GOLD, rough: 0.5, skin: skirtSkin(0.62, 0.35) });
     // The gold panel in front.
     b.add(sheet('panel', 6, 12, (u, v) => { const y = 1.0 - v * 0.72, r = 0.178 + v * 0.106; return [u * (0.05 + v * 0.022), y, Math.sqrt(Math.max(0, r * r - (u * 0.06) ** 2)) * 0.82 + 0.009 + fold(0, y)]; }, undefined, true), t, NO, NO, wide, { ...GOLD, rough: 0.55, kind: K.cloth, skin: skirtSkin(0.62, 0.35) });
-    for (let i = 0; i < 5; i++) b.add(crisp(gem()), i % 2 ? 0x2a5fd0 : 0xb0202c, [0, 0.93 - i * 0.14, (0.17 + i * 0.0185) * w], NO, [0.014, 0.022, 0.008], { rough: 0.12, glow: 0.12, skin: skirtSkin(0.62, 0.35), fine: true });
+    for (let i = 0; i < 5; i++) b.add(crisp(gem()), i % 2 ? 0x2a5fd0 : 0xb0202c, [0, 0.93 - i * 0.14, (0.172 + i * 0.0218) * w], NO, [0.014, 0.022, 0.008], { rough: 0.12, glow: 0.12, skin: skirtSkin(0.62, 0.35), fine: true });
   } else {
     const fold = (a: number, y: number) => (0.0165 * Math.cos(a * 11 + Math.sin(a * 3)) + 0.006 * Math.sin(a * 19)) * (1 - soft(y, 0.7, 1.02)), low = l.armor === 'fur' ? 0.64 : 0.665, d = low - 0.665;
     b.add(gown(`skirt${low}`, [[0.15, 0.86], [0.2, 0.74 + d], [0.236, 0.672 + d], [0.247, low], [0.249, 0.69 + d], [0.236, 0.76], [0.215, 0.85], [0.189, 0.94], [0.172, 1.0], [0.162, 1.05]], 0.84, seg, fold), l.tunic, NO, NO, wide, { ...CLOTH, skin: skirtSkin() });
@@ -157,7 +157,7 @@ export function armor(b: Builder, l: Look): void {
     sleeve(1.275, 0.02, l.tunic, CLOTH, 'tunic');
   } else {
     // Rings of steel around the body, like a real legionary.
-    for (let i = 0; i < 6; i++) { const y = 1.055 + i * 0.05; onTrunk('lorica', y - 0.034, y + 0.031, [0.03, 0.016], 0.007, i % 2 ? shade(c, 0.9) : c, STEEL, undefined, 40); }
+    for (let i = 0; i < 6; i++) { const y = 1.055 + i * 0.05; onTrunk(i ? 'lorica' : 'lorica0', y - 0.034, y + 0.031, [i ? 0.03 : 0.036, i ? 0.016 : 0.026], 0.007, i % 2 ? shade(c, 0.9) : c, STEEL, undefined, 40); }
     for (const [p, a0, a1] of [['f', 0.05, 1.05], ['g', -1.05, -0.05], ['b', Math.PI - 1.05, Math.PI - 0.05], ['c', Math.PI + 0.05, Math.PI + 1.05]] as const) onTrunk(`plate${p}`, 1.345, 1.478, [0.024, 0.016], 0.008, shade(c, 1.04), STEEL, [a0, a1], 12);
     // Brass: hinges, hooks, and a leather lace in front.
     for (let i = 0; i < 6; i++) for (const s of [1, -1]) { const y = 1.055 + i * 0.05; pin(cube(), t, s * 0.13, y, 0.036, [0.021, 0.017, 0.006], { ...GOLD, fine: true }); pin(loop(0.3), t, s * 0.055, y, 0.04, [0.0075, 0.0075, 0.0075], { ...GOLD, fine: true }); nail(t, s * 0.62, y + 0.004, 0.032, 0.007); nail(t, Math.PI + s * 0.5, y + 0.004, 0.032, 0.007); }
@@ -168,7 +168,7 @@ export function armor(b: Builder, l: Look): void {
   }
 
   // ---- the belt with a buckle, and the straps in front of a soldier
-  const belt = l.armor === 'fur' ? 0.034 : l.armor === 'chain' ? 0.04 : l.armor === 'none' ? 0.032 : 0.03;
+  const belt = l.armor === 'fur' ? 0.034 : l.armor === 'chain' ? 0.04 : l.armor === 'none' ? 0.032 : 0.034;
   onTrunk('belt', 0.965, 1.026, [belt, belt - 0.002], 0.011, l.armor === 'robe' ? t : shade(BROWN, 0.85), l.armor === 'robe' ? { ...GOLD, rough: 0.45 } : LEATHER, undefined, 36, trunkSkin(w));
   pin(disc(20), t, 0, 0.996, belt + 0.014, 1, GOLD); { const p = b.parts.at(-1)!; const at: V3 = [0, 0.996, (0.112 + belt + 0.014) * w]; p.g = disc(20).clone(); p.g.rotateX(Math.PI / 2); p.g.scale(0.034, 0.034, 0.014); p.g.translate(...at); }
   b.add(ring(0.16), shade(t, 1.1), [0, 0.996, (0.113 + belt + 0.02) * w], NO, [0.031, 0.031, 0.03], { ...GOLD, skin: trunkSkin(w) });

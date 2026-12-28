@@ -187,7 +187,7 @@ There are 71 things in 8 groups. The first thing of each group is free.
 | Capes | 8 | The fury bar fills faster |
 | Horses | 8 | More speed |
 | Horse armor | 4 | The horse hits harder |
-| Colors | 8 | Only the look: cape, crest, shield, and horse cloth |
+| Colors | 8 | Only the look: crest, tunic, shield, and horse cloth |
 
 - Many things open after the victory over the empire that they come from.
 - The gold of the campaign is enough for good gear, but not for everything. A robot in the tests buys only with the gold that it finds, and it must win all ten battles.
@@ -200,7 +200,7 @@ There are 71 things in 8 groups. The first thing of each group is free.
 - Each empire has its own clothes, shields, castle, and land (`src/view/empires.ts`, `castle.ts`, `themes.ts`).
 - **Figures (new in 1.1).** People have faces with eyes, lids, noses, lips, ears, beards, and hair, hands with fingers, and muscles. Clothes have folds, threads, seams, and belts. Metal has scratches and dents, and mail has rings. Horses have muscles, a mane, a tail, hooves, and a full harness. The elephant has a trunk, ears, tusks, a cloth, and a wooden tower.
 - **How a figure is built.** Many small pieces become one geometry with bones, so a figure is one draw call. Tubes and round shapes melt into each other where a body has no edge. Clothes and straps lie on the melted body. Dark corners are computed one time and stored in the colors.
-- **Three levels of detail.** The hero, the king, and the chiefs have the finest one with up to about 65,000 triangles, and the horse of the hero in full armor has up to 77,000. Soldiers near the camera have a middle one with 15,000 to 25,000, and all others a simple one with 5,000 to 10,000. `tests/figures.test.ts` holds the limits. One figure at most changes its level in each picture, so nobody sees a jump. A slow device uses the middle level for the hero, too.
+- **Three levels of detail.** The hero, the king, and the chiefs have the finest one with up to about 65,000 triangles, and the horse of the hero in full armor has up to 77,000. Soldiers near the camera have a middle one with 15,000 to 25,000, and all others a simple one with 5,000 to 10,000. `tests/figures.test.ts` holds the limits. One figure at most changes its level in each picture, and the finer figures are made while the battle loads, so nobody sees a jump. A slow device uses the middle level for the hero, too, and draws the surfaces without their depth.
 - Good light, soft shadows, dust, sparks, snow, and a short stop of the time on a strong blow.
 
 ### Sound
@@ -256,7 +256,7 @@ The figures: `sculpt.ts` (heads), `body.ts` (body and bones), `armor.ts`, `helme
 | One draw call for each figure | A whole battle with shadows needs only about 80 to 130 draw calls |
 | Shapes that melt instead of finer single shapes | Shoulders, necks, and horse legs looked like stuck-on parts, also with more triangles |
 | Dark corners stored in the colors | The effect costs nothing while the game runs. An effect over the whole picture costs time in each picture |
-| The game lowers its own quality | A slow device draws fewer points and simpler figures, and the player sets nothing |
+| The game lowers its own quality | A slow device draws fewer points, simpler figures, and simpler surfaces, and the player sets nothing. Without the simpler surfaces, version 1.1 needed about a quarter more time than 1.0 on a slow machine |
 | Finished versions are stored as built files in `versions/` | An old version never changes and needs no old tools. The folder gets bigger with each version |
 | All versions share one save | The player does not start again after an update |
 | The whole game is stored on the device | It works in a car or on a plane |

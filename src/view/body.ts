@@ -65,8 +65,14 @@ export const armTube = (loose = false): Tube => ({ knots: loose ? ARM.map((q) =>
 export const trunkSkin = (w: number, follow = 0.5): Skin => (x, y) => { const h = 1 - soft(y, 0.93, 1.13), s = follow * soft(Math.abs(x) / w, 0.13, 0.25) * soft(y, 1.27, 1.4) * (1 - soft(y, 1.49, 1.54)); return [[B.torso, (1 - h) * (1 - s)], [B.hips, h], [x > 0 ? B.armL : B.armR, (1 - h) * s]]; };
 export const armSkin = (s: number, w: number): Skin => (x, y) => { const f = 1 - soft(y, 1.1, 1.22), t = 0.45 * soft(y, 1.4, 1.5) * (1 - soft(Math.abs(x) / w, 0.24, 0.31)); return [[s > 0 ? B.foreL : B.foreR, f], [s > 0 ? B.armL : B.armR, (1 - f) * (1 - t)], [B.torso, (1 - f) * t]]; };
 export const legSkin = (s: number): Skin => (_x, y) => { const f = 1 - soft(y, 0.055, 0.125), n = 1 - soft(y, 0.43, 0.57), h = 0.6 * soft(y, 0.86, 0.99); return [[s > 0 ? B.footL : B.footR, f], [s > 0 ? B.shinL : B.shinR, n * (1 - f)], [s > 0 ? B.legL : B.legR, (1 - n) * (1 - h)], [B.hips, (1 - n) * h]]; };
-/** The cloth under the belt goes with the legs, and in the middle with both of them. */
-export const skirtSkin = (most = 0.78, long = 0): Skin => (x, y) => { const d = most * (1 - soft(y, 0.7, 0.99)), l = soft(x, -0.1, 0.1), n = long * (1 - soft(y, 0.3, 0.56)); return n > 0.02 ? [[B.hips, 1 - d], [x > 0 ? B.legL : B.legR, d * (1 - n)], [x > 0 ? B.shinL : B.shinR, d * n * Math.abs(l * 2 - 1)], [x > 0 ? B.legR : B.legL, d * n * (1 - Math.abs(l * 2 - 1))]] : [[B.hips, 1 - d], [B.legL, d * l], [B.legR, d * (1 - l)]]; };
+/** The cloth under the belt goes with the legs, and in the middle with both of them. Above, it bends like the body. */
+export const skirtSkin = (most = 0.78, long = 0): Skin => (x, y) => {
+  const d = most * (1 - soft(y, 0.7, 0.945)), up = soft(y, 0.93, 1.13);
+  if (d < 0.01) return [[B.hips, 1 - up], [B.torso, up]];
+  // In the middle a long robe hangs between the legs, and at the sides it also goes with the shins.
+  const l = soft(x, -0.1, 0.1), n = long * (1 - soft(y, 0.3, 0.56)) * Math.abs(l * 2 - 1), left = x > 0 ? d * l * n : 0, right = x > 0 ? 0 : d * (1 - l) * n;
+  return [[B.hips, 1 - d], [B.legL, d * l - left], [B.legR, d * (1 - l) - right], [x > 0 ? B.shinL : B.shinR, left + right]];
+};
 
 // ---------------------------------------------------------------- skin
 const NO: V3 = [0, 0, 0], SOFT = 0.075, NECK: Tube = { knots: [k(1.45, 0.13, 0.075, 0.09), k(1.5, 0.092, 0.066, 0.082, -0.004), k(1.54, 0.062, 0.058, 0.068, -0.002), k(1.58, 0.0545, 0.056, 0.062, 0.004), k(1.63, 0.054, 0.058, 0.062, 0.008), k(1.68, 0.058, 0.062, 0.066, 0.008)], rings: 14, seg: 20, bump: (t, a) => 0.0055 * hill(Math.abs(away(a, 0)) - 0.5 + t * 0.3, 0.2) * (1 - soft(t, 0.6, 0.95)) + 0.005 * hill(away(a, 0), 0.22) * hill(t - 0.62, 0.09) };

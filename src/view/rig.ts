@@ -58,6 +58,8 @@ export class Man extends Figure {
   dress(l: Look): void { if (l !== this.lookNow) { this.lookNow = l; this.mesh.geometry = manGeometry(l, this.level); } }
   /** Fewer triangles for people who are far away. */
   detail(l: Level): void { if (l !== this.level) { this.level = l; this.mesh.geometry = manGeometry(this.lookNow, l); } }
+  /** Makes the figure for a level now, so that a later change needs no time. */
+  prepare(l: Level): void { manGeometry(this.lookNow, l); }
 
   pose(p: ManPose, dt: number): void {
     this.time += dt;
@@ -178,6 +180,7 @@ export class Steed extends Figure {
   constructor(l: HorseLook, private level: Level = 0) { super(horseGeometry(l, level), HORSE_BONES, 3); this.lookNow = l; }
   dress(l: HorseLook): void { if (l !== this.lookNow) { this.lookNow = l; this.mesh.geometry = horseGeometry(l, this.level); } }
   detail(l: Level): void { if (l !== this.level) { this.level = l; this.mesh.geometry = horseGeometry(this.lookNow, l); } }
+  prepare(l: Level): void { horseGeometry(this.lookNow, l); }
   pose(speed: number, step: number, air: number, dt: number, dead = 0): void {
     this.time += dt;
     const T = this.time, run = clamp(speed / 12, 0, 1.1), s = Math.sin(step), c = Math.cos(step), gallop = clamp((speed - 5) / 5, 0, 1), a = 0.3 * Math.min(1, speed / 2) + 0.55 * run;
@@ -203,6 +206,7 @@ export class Elephant extends Figure {
   private time = Math.random() * 9;
   constructor(private cloth: number, private trim: number, private dark = false, private level: Level = 0) { super(elephantGeometry(cloth, trim, dark, level), ELEPHANT_BONES, 5); }
   detail(l: Level): void { if (l !== this.level) { this.level = l; this.mesh.geometry = elephantGeometry(this.cloth, this.trim, this.dark, l); } }
+  prepare(l: Level): void { elephantGeometry(this.cloth, this.trim, this.dark, l); }
   pose(speed: number, step: number, act: 'walk' | 'stomp' | 'charge' | 'roar', k: number, dt: number, dead = 0): void {
     this.time += dt;
     const T = this.time, a = 0.12 + Math.min(1, speed / 4) * 0.32, on = speed > 0.3 ? 1 : 0;

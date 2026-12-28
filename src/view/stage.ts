@@ -9,7 +9,7 @@ import { buildCastle, flagMaterial, type CastleView } from './castle';
 import { ARCHER, BEAST, BOSS_HORSE, BOSS_LOOK, CASTLE, FLAG, foeHorse, foeLook, kingLook, LEGION, OUR_HORSE, RIDER } from './empires';
 import { Effects } from './fx';
 import type { Look } from './look';
-import { paint } from './material';
+import { fine, paint } from './material';
 import { Elephant, Man, Steed, type ManAct, type ManPose } from './rig';
 import { buildScenery } from './scenery';
 import { AIR, type Air } from './themes';
@@ -55,6 +55,8 @@ export class Stage {
   private eye = new THREE.Vector3();
   private fresh = true;
   private slow = 0;
+  /** Soldiers whose finer figure is not made yet. */
+  private soon: Actor[] = [];
   /** A slow device draws simpler figures. */
   private plain = false;
   private ratio = 1;
@@ -62,7 +64,7 @@ export class Stage {
   private kingAge = 0;
 
   constructor(host: HTMLElement, dress: HeroDress, tier = 1) {
-    this.dress = dress; this.tier = tier; this.plain = tier === 0;
+    this.dress = dress; this.tier = tier; if (tier === 0) this.simple();
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.02;
@@ -98,7 +100,7 @@ export class Stage {
   load(w: World, dress: HeroDress): void {
     this.dress = dress; this.kingAge = w.m.king; this.slashColor = POWER_COLOR[w.stats.power ?? 'none'];
     for (const a of this.actors.values()) { a.man?.dispose(); a.steed?.dispose(); a.elephant?.dispose(); }
-    this.actors.clear(); this.freeHorse?.dispose();
+    this.actors.clear(); this.soon = []; this.freeHorse?.dispose();
     this.scene.traverse((o) => { const m = o as THREE.Mesh; if ((m.isMesh || (o as THREE.Points).isPoints) && !Object.values(this.loot).includes(m as never) && !Object.values(this.shots).includes(m as never) && m !== this.bars && m !== this.beacon) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((q) => { const map = (q as THREE.MeshStandardMaterial).map; if (map && map.image && (map.image as HTMLCanvasElement).width > 900) map.dispose(); q.dispose(); }); } });
     this.world = w;
     const a = (this.air = AIR[w.m.theme]);
@@ -123,7 +125,7 @@ export class Stage {
     this.ballistas = w.ballistas.map((b) => { const m = makeBallista(); m.group.position.set(b.x, 0, b.z); this.things.add(m.group); return m; });
     this.freeHorse = new Steed(dress.horse, this.plain ? 1 : 0); this.scene.add(this.freeHorse.root);
     this.yaw = w.hero.yaw; this.pitch = 0.28; this.fresh = true; this.shake = 0;
-    this.sync(0.016);
+    this.sync(0.016); while (this.soon.length) this.prepare();
     this.renderer.compile(this.scene, this.camera);
   }
 
@@ -144,6 +146,7 @@ export class Stage {
     if (a) return a;
     const e = u.empire, root = new THREE.Group(), level = this.star(u) ? (this.plain ? 1 : 0) : 2;
     a = { u, root, level, man: null, steed: null, elephant: null, engine: null, step: Math.random() * 6, px: u.x, pz: u.z, speed: 0, scale: 1 };
+    if (level === 2) this.soon.push(a);
     const foe = u.side === 1;
     if (u.kind === 'elephant' || u.boss?.body === 'elephant') {
       const [c, t, d] = BEAST[e] ?? BEAST.Carthage!; a.elephant = new Elephant(c, t, d, level); root.add(a.elephant.root);
@@ -165,6 +168,8 @@ export class Stage {
     return a;
   }
 
+  /** From now on this device draws simpler figures and surfaces. */
+  private simple(): void { this.plain = true; fine.value = 0; this.freeHorse?.detail(1); }
   /** The hero, the king, and the chiefs always have all their details. */
   private star(u: Unit): boolean { return u.kind === 'hero' || u.kind === 'king' || !!u.boss; }
   /** Soldiers near the camera have more details. Only one soldier changes in each picture, because a new figure needs some time. */
@@ -175,7 +180,9 @@ export class Stage {
       a.level = want; for (const f of [a.man, a.steed, a.elephant]) f?.detail(want);
       return;
     }
+    this.prepare();
   }
+  private prepare(): void { const a = this.soon.shift(); if (a && !this.plain) for (const f of [a.man, a.steed, a.elephant]) f?.prepare(1); }
 
   private poseOf(u: Unit, a: Actor): ManPose {
     const w = this.world!, p: ManPose = { act: 'stand', t: u.at, dur: Math.max(0.01, u.dur), speed: a.speed, step: a.step, mounted: !!a.steed, guard: false, big: u.kind === 'brute' || !!u.boss };
@@ -331,7 +338,7 @@ export class Stage {
     this.renderer.render(this.scene, this.camera);
     // A slow device gets fewer pixels, and then simpler figures.
     this.slow = lerp(this.slow, dt, 0.02);
-    if (this.slow > 1 / 38 && this.ratio > 0.75 && this.time > 3) { this.ratio = Math.max(0.75, this.ratio - 0.25); this.slow = 0.016; this.resize(); if (this.ratio <= 1 && !this.plain) { this.plain = true; this.freeHorse?.detail(1); } }
+    if (this.slow > 1 / 38 && this.ratio > 0.75 && this.time > 3) { this.ratio = Math.max(0.75, this.ratio - 0.25); this.slow = 0.016; this.resize(); if (this.ratio <= 1 && !this.plain) this.simple(); }
   }
 
   private weather(dt: number): void {

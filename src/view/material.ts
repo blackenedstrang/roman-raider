@@ -68,16 +68,18 @@ function signMap(): THREE.CanvasTexture {
  * The kinds (`K` in build.ts) add threads, scratches, rings, pores, or hair. They follow the figure at rest, so they stick to it when it moves.
  */
 export interface Paint extends THREE.MeshStandardMaterial { flash: { value: THREE.Vector4 } }
+/** 1 draws all of a surface, and 0 leaves its depth away for a slow device. All materials share it, so a change needs no new program. */
+export const fine = { value: 1 };
 export function paint(o: THREE.MeshStandardMaterialParameters = {}): Paint {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, ...o }) as Paint;
   m.flash = { value: new THREE.Vector4(1, 0.2, 0.1, 0) };
   m.onBeforeCompile = (s) => {
-    s.uniforms.flash = m.flash; s.uniforms.detailMap = { value: detailMap() }; s.uniforms.signMap = { value: signMap() };
+    s.uniforms.flash = m.flash; s.uniforms.fine = fine; s.uniforms.detailMap = { value: detailMap() }; s.uniforms.signMap = { value: signMap() };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mr; varying vec4 vMr; varying vec3 vRest; varying vec3 vRestN; varying vec2 vSign;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMr = mr; vRest = position; vRestN = normal; vSign = uv;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec4 vMr; varying vec3 vRest; varying vec3 vRestN; varying vec2 vSign; uniform vec4 flash; uniform sampler2D detailMap; uniform sampler2D signMap;
+        varying vec4 vMr; varying vec3 vRest; varying vec3 vRestN; varying vec2 vSign; uniform vec4 flash; uniform float fine; uniform sampler2D detailMap; uniform sampler2D signMap;
         float wearRough = 0.0, wearMetal = 0.0; vec2 wearSlope = vec2(0.0);
         vec3 bend(vec3 p, vec3 n, vec2 d, float face) {
           vec3 sx = dFdx(p), sy = dFdy(p), r1 = cross(sy, n), r2 = cross(n, sx);
@@ -109,9 +111,12 @@ export function paint(o: THREE.MeshStandardMaterialParameters = {}): Paint {
             else { size = 6.0; deep = 0.0010; tone = 0.12; }
             vec2 t = q * size, tx = qx * size, ty = qy * size;
             float h = dot(textureGrad(detailMap, t, tx, ty), pick);
-            wearSlope = vec2(dot(textureGrad(detailMap, t + tx, tx, ty), pick) - h, dot(textureGrad(detailMap, t + ty, tx, ty), pick) - h) * deep;
-            // Big soft spots, so that no surface has only one color.
-            float spots = textureGrad(detailMap, q * 1.3 + 0.37, qx * 1.3, qy * 1.3).r - 0.5;
+            float spots = 0.0;
+            // A slow device draws the pattern without its depth and without the big soft spots, which give each surface more than one color.
+            if (fine > 0.5) {
+              wearSlope = vec2(dot(textureGrad(detailMap, t + tx, tx, ty), pick) - h, dot(textureGrad(detailMap, t + ty, tx, ty), pick) - h) * deep;
+              spots = textureGrad(detailMap, q * 1.3 + 0.37, qx * 1.3, qy * 1.3).r - 0.5;
+            }
             diffuseColor.rgb *= 1.0 + (h - 0.55) * tone * 2.0 + spots * (kind < 1.5 ? 0.12 : kind > 8.5 && kind < 9.5 ? 0.22 : kind > 3.5 && kind < 4.5 ? 0.24 : 0.42);
             if (kind < 1.5) diffuseColor.r *= 1.0 + spots * 0.12;
             if (kind > 3.5 && kind < 4.5) { wearRough = (h - 0.5) * 0.4 + spots * 0.4; diffuseColor.rgb *= 1.0 - max(0.0, -spots) * 0.4; }
@@ -128,7 +133,7 @@ export function paint(o: THREE.MeshStandardMaterialParameters = {}): Paint {
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vMr.y + wearRough, 0.08, 1.0);')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = min(1.0, vMr.x + wearMetal);')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (vMr.w > 0.5) normal = bend(-vViewPosition, normal, wearSlope, faceDirection);')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (vMr.w > 0.5 && fine > 0.5) normal = bend(-vViewPosition, normal, wearSlope, faceDirection);')
       .replace('#include <emissivemap_fragment>', `
         totalEmissiveRadiance += diffuseColor.rgb * vMr.z;
         float rim = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
