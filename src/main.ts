@@ -2,11 +2,12 @@ import '@fontsource/cinzel/latin-700.css';
 import '@fontsource/cinzel/latin-900.css';
 import './ui/style.css';
 import { Sound } from './audio';
-import { freshSave, loadSave, storeSave } from './core/save';
+import { deviceStore, freshSave, loadSave, storeSave } from './core/save';
+import { Online } from './online/sync';
 import { clamp, dist } from './sim/math';
 import { forever, tribute } from './sim/forever';
 import { baseStats, heroStats } from './sim/gear';
-import { MISSIONS, rewardOf } from './sim/missions';
+import { isOpen, MISSIONS, rewardOf } from './sim/missions';
 import { Robot } from './sim/robot';
 import type { Ev, Mission } from './sim/types';
 import { World } from './sim/world';
@@ -15,6 +16,7 @@ import { Controls } from './ui/controls';
 import { h, svg } from './ui/dom';
 import { Hud } from './ui/hud';
 import { mapPage } from './ui/map';
+import { boardPage, codePage, namePage, onlineBlock } from './ui/online';
 import { boonPage, briefPage, pausePage, reignPage, resultPage, settingsPage, titlePage, versionsPage } from './ui/pages';
 import { endStory, nextStory, rankOf, storyPage, type Story } from './ui/story';
 import { keepFresh } from './update';
@@ -38,14 +40,22 @@ matchMedia('(orientation: portrait) and (max-width: 900px)').addEventListener('c
 const hud = new Hud(controls, () => pause());
 ui.append(hud.el, h('div.turnme', null, svg('<rect x="14" y="4" width="20" height="36" rx="3" fill="none" stroke="#f2c14a" stroke-width="3"/><path d="M38 30a18 18 0 0 1-12 13l4-6m-4 6 7 1" fill="none" stroke="#fff" stroke-width="3"/>'), 'Turn your device to the side'));
 
+/**
+ * The single HTML file has no server, so it has no online part, and `online` is null. Everywhere else the game goes on when the server is away.
+ * News from another device changes `save` in place, and then the open page draws itself again.
+ */
+const online = import.meta.env.MODE === 'single' ? null : new Online(save, deviceStore(), { changed: () => redraw?.(), network: () => navigator.onLine !== false, leaving: () => document.hidden });
+let redraw: (() => void) | null = null;
+
 let state: State = 'menu', world: World, robot: Robot | null = null, page: HTMLElement | null = null, mission: Mission = MISSIONS[0]!;
 let room: Showroom | null = null, throne: Throne | null = null, inside: 'shop' | 'throne' | null = null;
 let fresh: { check(): void } | null = null;
 let stop = 0, slow = 0, hoof = 0, endT = 0, lesson = 0, lessonT = 0, demoT = 0, coins = 0, giftT = 0;
 
-function show(p: HTMLElement | null): void { page?.remove(); page = p; if (p) ui.append(p); }
-const click = (f: () => void) => () => { sound.wake(); sound.fx('click'); f(); };
-function keep(): void { storeSave(save); sound.sound = save.sound; sound.music = save.music; sound.volumes(); controls.sens = save.sens; stage.shakeOn = save.shake; }
+/** `again` draws the page new when another device sent something. */
+function show(p: HTMLElement | null, again: (() => void) | null = null): void { page?.remove(); page = p; redraw = again; if (p) ui.append(p); }
+const tick = () => { sound.wake(); sound.fx('click'); }, click = (f: () => void) => () => { tick(); f(); };
+function keep(): void { storeSave(save); online?.note(); sound.sound = save.sound; sound.music = save.music; sound.volumes(); controls.sens = save.sens; stage.shakeOn = save.shake; }
 function setState(s: State): void {
   state = s; inside = null; controls.active = s === 'play'; controls.clear();
   hud.el.classList.toggle('on', s === 'play' || s === 'pause' || s === 'boon' || (s === 'end' && !page));
@@ -64,12 +74,20 @@ function menu(): void {
   sound.setMood('camp');
   title();
 }
-function title(): void { show(titlePage({ king: save.king, play: click(map), settings: click(() => settings(title)), versions: click(() => show(versionsPage(click(title)))) })); }
+/** A new player gives a name first. The story starts at once after it and does not wait for the server. */
+function play(): void { if (online && !online.name) naming(title, map); else map(); }
+function naming(back: () => void, done: () => void): void {
+  const o = online!, first = !o.name;
+  show(namePage({ now: o.name ?? '', sound: tick, done: (name) => { tick(); o.setName(name); done(); }, ...(first ? { code: click(() => code(() => naming(back, done), done)) } : { back: click(back) }) }));
+}
+function code(back: () => void, done: () => void): void { show(codePage({ use: (c) => online!.useCode(c), sound: tick, back: click(back), done: () => { keep(); done(); } })); }
+function board(): void { show(boardPage({ online: online!, king: save.king, sound: tick, back: click(map) })); }
+function title(): void { show(titlePage({ king: save.king, name: online?.name ?? null, rename: click(() => naming(title, title)), play: click(play), settings: click(() => settings(title)), versions: click(() => show(versionsPage(click(title)))) }), title); }
 function map(): void {
   const q = nextStory(save);
   if (q) { story(q); return; }
   setState('hall'); fresh?.check(); sound.setMood('camp');
-  show(mapPage({ rank: rankOf(save), best: save.best[save.hard ? 'hard' : 'normal'], reign: save.king ? click(() => brief(forever(Math.floor(Math.random() * 4)))) : null, won: save.stars, gold: save.gold, news: news(save).length > 0, pick: (m) => click(() => brief(m))(), armory: click(() => shop()), back: click(menu) }));
+  show(mapPage({ rank: rankOf(save), best: save.best[save.hard ? 'hard' : 'normal'], reign: save.king ? click(() => brief(forever(Math.floor(Math.random() * 4)))) : null, won: save.stars, gold: save.gold, news: news(save).length > 0, pick: (m) => click(() => brief(m))(), armory: click(() => shop()), board: online && click(board), back: click(menu) }), map);
 }
 function story(q: Story): void {
   setState('hall'); sound.setMood('hall');
@@ -85,7 +103,10 @@ function shop(): void {
   inside = 'shop';
 }
 function brief(m: Mission): void { show(briefPage(m, save.stars[m.id] ?? 0, { back: click(map), go: click(() => start(m)) })); }
-function settings(back: () => void): void { show(settingsPage(save, { change: keep, back: click(back), wipe: () => { Object.assign(save, freshSave()); keep(); sound.fx('no'); menu(); } })); }
+function settings(back: () => void): void {
+  const again = () => settings(back), block = online && onlineBlock(online, { sound: tick, useCode: click(() => code(again, again)) });
+  show(settingsPage(save, { change: keep, back: click(back), online: block && block.el, wipe: () => { if (online) online.wipe(); else Object.assign(save, freshSave()); keep(); sound.fx('no'); menu(); } }), block && block.refresh);
+}
 
 function start(m: Mission): void {
   mission = m; robot = null;
@@ -106,7 +127,9 @@ let banked = { gold: 0, kills: 0, best: 0 };
 /** Keeps the gold and the record of a reign: after each wave, when the page hides, and at the end. It counts nothing twice. */
 function bank(): { waves: number; gift: number; best: number; record: boolean } {
   const k = world.hard ? 'hard' : 'normal', waves = world.wave + (world.waveOn ? 0 : 1), gift = tribute(waves, world.hard), record = waves > banked.best, gold = world.gold + gift;
-  save.best[k] = Math.max(save.best[k], waves); save.gold += gold - banked.gold; save.kills += world.kills - banked.kills;
+  // Another device can delete the progress in the middle of a battle. Then there is no kingdom any more, and below no battle that was open.
+  if (save.king) save.best[k] = Math.max(save.best[k], waves);
+  save.gold += gold - banked.gold; save.kills += world.kills - banked.kills;
   banked.gold = gold; banked.kills = world.kills;
   keep();
   return { waves, gift, best: save.best[k], record };
@@ -126,7 +149,7 @@ function finish(): void {
   const won = world.phase === 'won', reward = won ? rewardOf(mission, !!save.stars[mission.id], world.hard) : 0, before = news(save);
   save.gold += won ? world.gold + reward : Math.floor(world.gold / 2);
   save.kills += world.kills;
-  if (won) { save.stars[mission.id] = Math.max(save.stars[mission.id] ?? 0, world.stars()); if (mission.type === 'raid') save.castles++; }
+  if (won && isOpen(mission.id, save.stars)) { save.stars[mission.id] = Math.max(save.stars[mission.id] ?? 0, world.stars()); if (mission.type === 'raid') save.castles++; }
   keep();
   const things = news(save).filter((i) => !before.includes(i));
   show(resultPage(world, reward, things.map((i) => i.name), { next: click(map), armory: click(shop), again: click(() => start(mission)) }));
@@ -219,10 +242,12 @@ function advance(dt: number, input: () => ReturnType<Robot['think']>): void {
 }
 
 for (const n of ['pointerdown', 'keydown'] as const) addEventListener(n, () => sound.wake(), { capture: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mission.type === 'endless' && (state === 'play' || state === 'pause' || state === 'boon')) bank(); pause(); sound.pause(true); } else sound.pause(false); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mission.type === 'endless' && (state === 'play' || state === 'pause' || state === 'boon')) bank(); pause(); sound.pause(true); online?.flush(); } else { sound.pause(false); void online?.sync(); } });
+addEventListener('online', () => void online?.sync());
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 keep();
 menu();
+void online?.sync();
 requestAnimationFrame((t) => { last = t; frame(t); $('loading').classList.add('off'); });
 if (import.meta.env.MODE === 'production' && 'serviceWorker' in navigator) fresh = keepFresh('./sw.js', () => state !== 'menu' && !(state === 'hall' && !inside));
 

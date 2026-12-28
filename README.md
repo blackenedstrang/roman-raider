@@ -2,6 +2,8 @@
 
 A 3D game for the iPad and the PC. You are a Roman soldier with a horse and an army. You raid the castles of other empires, protect the castle of your king, and collect gold for loads of accessories. In the end the old king gives you his crown, and you protect your kingdom forever. [docs/DESIGN.md](docs/DESIGN.md) holds the wishes of the young designer, and [docs/SPEC.md](docs/SPEC.md) describes the whole game, the decisions, and what comes next.
 
+The player gives an invented name. The progress is on the device and, when there is internet, also on the server, so a secret code brings it to another device, and **Best Romans** shows who came the farthest.
+
 The game runs in the browser and works without the internet after the first visit. Older versions stay online, for example at `/v0.1/`. [docs/DEPLOY.md](docs/DEPLOY.md) shows how to put it on Cloudflare.
 
 ## Controls
@@ -40,6 +42,8 @@ npm run e2e       # browser tests (once before: npx playwright install chromium)
 | `src/ui` | Touch and keys, the signs on the screen, the pages |
 | `src/audio` | Sounds and music, computed at run time |
 | `src/core` | Saved progress |
+| `src/online` | Name, secret code, and the rule that brings two copies of the progress together. The game and the server share it |
+| `src/server` | The Cloudflare Worker for `/api/` and its table. `npm run dev` and `npm run preview` run it with a database in the memory |
 | `dev` | Pages for pictures of the models and of one moment of a mission. They are not in the build |
 | `versions` | Finished versions. They never change |
 

@@ -1,9 +1,22 @@
 {
-  // Cloudflare Workers serves the folder "dist" as static files. There is no server code.
+  // Cloudflare Workers serves the folder "dist" as static files. Only /api/* runs the code of src/server/worker.ts.
   // The name must be the same as the name of the Worker in the Cloudflare dashboard.
   "$schema": "https://developers.cloudflare.com/schemas/wrangler.json",
   "name": "roman-raider",
+  "main": "src/server/worker.ts",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist" },
-  "observability": { "enabled": false }
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // The online progress and the best Romans. The Worker makes the table itself, see src/server/schema.ts. The id is not a secret.
+  "d1_databases": [{ "binding": "DB", "database_name": "roman-raider", "database_id": "c9f8588e-86af-4850-9271-75e73f48db3d" }],
+  // The counts are for one minute and for each location of Cloudflare. The API also works without them.
+  "ratelimits": [
+    { "name": "LIMIT_CALLS", "namespace_id": "3101", "simple": { "limit": 120, "period": 60 } },
+    { "name": "LIMIT_KEYS", "namespace_id": "3102", "simple": { "limit": 10, "period": 60 } },
+    { "name": "LIMIT_NEW", "namespace_id": "3103", "simple": { "limit": 20, "period": 60 } }
+  ],
+  // The logs of Cloudflare can hold the address of a visitor, so they stay off.
+  "observability": { "enabled": false },
+  // The settings for `wrangler preview`. They have no database on purpose: a preview must never write into the real one.
+  // `wrangler versions upload` does not read this block and takes the real database, so do not use it for branches (docs/DEPLOY.md).
+  "previews": { "observability": { "enabled": false } }
 }

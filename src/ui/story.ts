@@ -40,12 +40,14 @@ export const STORIES: Story[] = [
   ] },
 ];
 const mark = (s: Story) => `story:${s.id}`;
-const reached = (q: Story, s: Save) => !q.after || (s.stars[q.after] ?? 0) > 0;
+const reached = (q: Story, s: Pick<Save, 'stars'>) => !q.after || (s.stars[q.after] ?? 0) > 0;
 /** The scene that waits now. A player who comes from an old version sees only the last one. */
 export const nextStory = (s: Save): Story | null => { const l = STORIES.filter((q) => reached(q, s)).at(-1)!; return s.seen.includes(mark(l)) ? null : l; };
-export const rankOf = (s: Save): string => (s.king ? STORIES.at(-1)! : STORIES.filter((q) => reached(q, s) && q.id !== 'crown').at(-1)!).rank;
+export const rankOf = (s: Pick<Save, 'stars' | 'king'>): string => (s.king ? STORIES.at(-1)! : STORIES.filter((q) => reached(q, s) && q.id !== 'crown').at(-1)!).rank;
 /** Remembers the scene. After the last one the player wears the crown. */
 export function endStory(q: Story, s: Save): void {
+  // Another device can delete the progress while the king speaks. Then this scene did not happen.
+  if (!reached(q, s)) return;
   for (const o of STORIES.slice(0, STORIES.indexOf(q) + 1)) if (!s.seen.includes(mark(o))) s.seen.push(mark(o));
   if (q.id !== 'crown' || s.king) return;
   s.king = true; s.worn.helmet = 'crown';

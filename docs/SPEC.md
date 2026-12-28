@@ -1,6 +1,6 @@
 # Roman Raider: specification
 
-This document describes the game as it is now, the decisions behind it, and what comes next. It was written after version 1.0 from the finished game, and it covers version 1.1.
+This document describes the game as it is now, the decisions behind it, and what comes next. It was written after version 1.0 from the finished game, and it covers version 1.2.
 
 **Rule:** a change of what the game does, how it looks, or how it is built changes this document in the same pull request. If the game and this document differ, one of them has a bug.
 
@@ -27,13 +27,13 @@ The player is a Roman soldier. They ride a horse, lead an army, raid the castles
 ### Not goals
 
 - Real history. The empires borrow clothes and castles from it. **[P]**
-- Playing together with other people at the same time, or a chat.
+- Playing together with other people at the same time, or a chat. Players see only the names and the places of others in the lists.
 - Money, ads, and links to other pages.
 
 ### What the game never does
 
 - It shows no blood. Beaten enemies fall over and leave gold. **[P]**
-- It asks for no personal data. See section 12 for the plan with a player name.
+- It asks for no personal data. The player gives an invented name, and the page says so (section 13).
 - It takes nothing away that the player owns. A lost battle still gives half of the gold that they found. **[P]**
 - It never hurts the player with a strong blow that they could not see. A red mark on the ground shows it first. **[P]**
 
@@ -57,8 +57,9 @@ The texts are in `src/ui/story.ts`, and the room is in `src/view/throne.ts`.
 
 ## 3. The way through the game
 
-1. **Title.** A robot plays a battle behind the menu, so there is always something to see. **Play** opens the first scene or the map.
-2. **Map.** Ten places in a row. A victory opens the next one. The player can play each open battle again.
+1. **Title.** A robot plays a battle behind the menu, so there is always something to see. "Hail, *name*!" greets the player, and a touch on it changes the name. **Play** opens the first scene or the map.
+   - The first time, **Play** asks for the name (section 13). After **OK** the story starts at once.
+2. **Map.** Ten places in a row. A victory opens the next one. The player can play each open battle again. **Best Romans** opens the lists.
 3. **Briefing.** The king says why, and the page shows the three stars.
 4. **Battle.**
 5. **Result.** Stars, gold, and the new things in the armory.
@@ -209,28 +210,97 @@ Swords, hooves, horns, crowds, and music are computed while the game runs (`src/
 
 ### Settings
 
-Normal or Hard, sound, music, camera speed, shaking on or off, and **Delete progress** with a second question.
+Normal or Hard, sound, music, camera speed, shaking on or off, the online part (section 13), and **Delete progress** with a second question.
 
-## 12. Saved progress
+## 12. Saved progress on the device
 
 The save is in the browser, under the key `roman-raider` (`src/core/save.ts`). It holds the gold, the stars of each battle, the owned and the worn things, the army, the longest reigns, the crown, the seen story scenes, some counts, and the settings.
 
 - The game saves after each battle, each purchase, and each wave of a reign. It does not save the middle of a battle.
 - All versions of the game share one save. A version keeps parts that it does not know, so an old version destroys nothing.
 - Broken or missing parts get their first value. The game always starts.
-- Safari and the icon on the Home Screen each have their own save. A lost browser store means lost progress.
+- Safari and the icon on the Home Screen each have their own save. The secret code of section 13 brings them together.
 
-**[N] The next feature** solves this: a player name, progress on the server, and a leaderboard, as in Bee Stinger. The plan is in [issue #4](https://github.com/blackenedstrang/roman-raider/issues/4). Its main ideas are an invented name (never the real one), a secret code that brings the progress to another device, a small API with a D1 database in the same Worker, and a game that never waits for the internet.
+## 13. Name, online progress, and the best Romans (new in 1.2)
 
-## 13. Hosting, versions, and privacy
+The model is the online part of Bee Stinger. **The game never waits for the internet.** The device is the first place for each save, and the server has a copy. When the server is away, slow, or full, the game plays the same and sends the news later.
 
-- The game is a set of static files on a Cloudflare Worker. Each push to `main` puts a new version online. `docs/DEPLOY.md` has the steps.
+### The name
+
+- Each new player gives a name before the first scene. A player from an older version gives one at the next **Play**. There is no way around it, and online saving can go off later in the settings.
+- The page says "Pick a fun name. Do not use your real name." A dice makes one, for example "Brave Iron Eagle".
+- A name has 2 to 18 letters, digits, spaces, hyphens, and apostrophes, at most 4 digits, and no word from a small list of bad words. The game and the server check it with the same code (`src/online/names.ts`).
+- Two players can have the same name. The name opens nothing.
+
+### The secret code
+
+- Each player has one, for example `ROMA-7KQM-3XWP-9HTA`. The device of a new player chooses it by chance, and the server stores only its hash. It stands in the settings. It takes the place of a login: who has the code has the progress.
+- **I have a code** on the name page, or **Use a code** in the settings, joins another device to the player. Both sides keep their best progress. The name, the gold, the clothes, and the difficulty come from the player of the code.
+- If the device had a player of its own that no other device uses, that player goes away. So one child does not stand in the lists two times.
+
+### When two copies come together
+
+The game and the server share one rule (`src/online/merge.ts`):
+
+| Part | Rule |
+|---|---|
+| Stars, longest reigns, army | The higher number |
+| Crown, seen scenes, things of the armory | All that one side has |
+| Gold, worn things, Normal or Hard | The side that changed last |
+| Beaten enemies, taken castles | Each device counts alone, and the sum is the total |
+| Sound, music, camera speed, shaking | Stay on the device, because an iPad and a PC need different values |
+
+- **Only the button Delete progress deletes progress.** It raises a number in the copy (`gen`), and the copy with the higher number wins as a whole. So an old copy cannot bring deleted progress back.
+- An empty or smaller save does not count as a deletion. The copy brings the rest back. This also means: **Delete progress** in a version before 1.2 empties the save, and version 1.2 brings it back at its next start.
+- Things that both devices bought while they were apart all stay, but the gold comes from one side. The player can win a little gold through this and never loses a thing.
+- The game sends 4 seconds after the last change, when the page goes away, at the start, when the page comes back, and when the internet comes back. After a failure it tries again after 1 minute, then 2, 4, 8, and 16.
+
+### Best Romans
+
+| Side | Order | A row shows |
+|---|---|---|
+| Campaign | Won battles, then stars, then who was there first | Place, name, rank, battles of 10, stars |
+| Kingdom | Longest reign on Normal, then who was there first | Place, name, waves |
+| Kingdom, Hard | The same on Hard | Place, name, waves |
+
+- Each side shows the best 20 and below them the own place. After place 1000 the own place shows "…".
+- The page also shows how many enemies and castles the player took on all devices.
+- The lists come from the stored progress. There is no call that sends a score.
+- The server refuses what cannot happen: a victory without the one before it, a thing whose battle is not won, a crown without the last victory, a reign without a crown or with more than 200 waves. It cannot stop all cheating.
+
+### Settings
+
+- **Your secret code**, **Use a code**, and **Delete my online data** with a second question. That deletes the player, the progress, and the places in the lists from the server. The progress on the device stays, and nothing goes out any more, also from the other devices of the player, until somebody selects **Save it online**.
+
+### The API
+
+One Worker (`src/server/worker.ts`) answers `/api/*`, and one table in a D1 database holds the players (`src/server/schema.ts`). The Worker makes the table itself.
+
+| Call | Code | What it does |
+|---|---|---|
+| `POST /api/player` | a new one | Makes a player. The same call two times makes only one player |
+| `PUT /api/progress` | yes | Brings the copies together and stores the result |
+| `PUT /api/name` | yes | Changes the name |
+| `GET /api/scores?list=` | only for the own place | The best 20 of `campaign`, `normal`, or `hard` |
+| `POST /api/recover` | yes | One more device joins |
+| `DELETE /api/player` | yes | Deletes everything of the player |
+
+- For each internet address: 120 calls a minute, and 10 that make a player or use a code. For all together: 20 new players a minute. A call has at most 8 KB.
+- Without a database the API answers 503, and the game goes on. Previews of pull requests have none on purpose, if Cloudflare makes them with `npx wrangler preview` (`docs/DEPLOY.md`).
+- The single HTML file has no online part: no name page, no lists, and no calls.
+- **A field that comes into the copy later** must be allowed to miss in `checkCloud`, because finished versions send their form for ever.
+
+## 14. Hosting, versions, and privacy
+
+- The game is a set of static files on a Cloudflare Worker, and the same Worker answers `/api/`. Each push to `main` puts a new version online. `docs/DEPLOY.md` has the steps.
 - The newest version is at the main address. Each finished version stays at its own address, for example `/v1.0/`. The version number on the title page opens the list.
 - The game stores itself on the device at the first visit and then works without the internet. It looks for a new version at the start, when it comes back to the front, and every 20 minutes. It changes only on the menu, never in a battle.
 - `npm run single` makes one HTML file that needs no server.
-- The game sends nothing to a server, loads nothing from other pages, and has no cookies and no statistics. `public/_headers` forbids such calls, and asks search engines not to list the page.
+- The game talks only to its own address. It loads nothing from other pages, and it has no cookies and no statistics. `public/_headers` forbids other calls, and asks search engines not to list the page.
+- **The server stores** the invented name, the progress, a random number for the player and for each device, the times of the first and the last change, and a hash of the secret code. It stores no internet address, no e-mail, and no age, and it writes no log.
+- Anyone who can open the game can see the names and the places in the lists. Only the owner can change a bad name or delete a player from outside (`docs/DEPLOY.md`).
 
-## 14. How it is built
+## 15. How it is built
 
 | Part | Task | Limit |
 |---|---|---|
@@ -239,13 +309,15 @@ The save is in the browser, under the key `roman-raider` (`src/core/save.ts`). I
 | `src/ui` | Pages, signs on the screen, touch, and keys | Plain HTML, no framework |
 | `src/audio` | Sound and music | No files |
 | `src/core` | The save | |
+| `src/online` | Names, secret code, merge rule, lists, and the calls to the server | No page and no 3D. The game and the server share it |
+| `src/server` | The Worker for `/api/` and its table | Not in the page. Uses only `src/online` and `src/sim` |
 | `src/main.ts` | Brings the parts together | |
-| `tools` | Archive of versions, service worker, single file | |
+| `tools` | Archive of versions, service worker, single file, and a stand-in for the D1 database, so `npm run dev` and the tests have the API | |
 | `dev` | Pages and scripts that take pictures of models and battles | Not in the build |
 
 The figures: `sculpt.ts` (heads), `body.ts` (body and bones), `armor.ts`, `helmets.ts`, `arms.ts` (weapons, shields, capes), `beasts.ts` (horses and elephants), `build.ts` (tools for shapes), `material.ts` (surfaces), `men.ts` (puts a person together), and `rig.ts` (moves them).
 
-## 15. Decisions
+## 16. Decisions
 
 | Decision | Reason |
 |---|---|
@@ -263,16 +335,25 @@ The figures: `sculpt.ts` (heads), `body.ts` (body and bones), `armor.ts`, `helme
 | A golden eagle in the endless battle | The old king gave his crown away, so something else must need protection |
 | Each reign ends one day | An endless game that nobody can lose is boring, and a record needs an end |
 | A Worker and not Cloudflare Pages | Cloudflare recommends it for new projects, and an API can come later in the same place |
-| No server in the first versions | The game had to be fun first. The server comes with issue #4 |
+| No server before version 1.2 | The game had to be fun first |
+| A secret code and not a login | A child needs no e-mail and no password, and the server knows nobody |
+| The device chooses the code of a new player | When the answer of the server gets lost, the next try brings the same code. Otherwise the player would stand in the lists two times |
+| Each new player gives a name | The lists need one, and the parent asked for it. An invented name is enough |
+| The lists have the side Campaign | The endless battle opens after ten victories. A new player gets a place after the first one |
+| The lists come from the stored progress | A score cannot differ from the progress, and nobody can send only a score |
+| Only a button deletes progress | The first plan read an empty save as a deletion. Then one old tab, or a browser that lost its store, could delete the progress on all devices |
+| Beaten enemies count for each device alone | A sum of two totals would count the same enemy two times |
+| The Worker makes its table itself | The owner has to run nothing |
+| Server logs are off | They can hold the address of a visitor |
 | Random numbers for names in Three.js come from the secure source of the browser | The security check of GitHub reports the other one. The report was fixed and not hidden (`secureNames` in `vite.config.ts`) |
 
-## 16. Quality
+## 17. Quality
 
 Each milestone is one pull request. Before the merge, all of this is green:
 
-- `npm test`: the rules, the armory, the story, the save, the figures, the archive of versions, and the robot that wins the campaign from two different starts.
+- `npm test`: the rules, the armory, the story, the save, the figures, the archive of versions, the online part with a real SQLite, and the robot that wins the campaign from two different starts.
 - `npm run build`: types and build.
-- `npm run e2e`: a real browser plays with touch and mouse, buys, wins, opens all battles and old versions, and starts without the internet.
+- `npm run e2e`: a real browser plays with touch and mouse, buys, wins, opens all battles and old versions, starts without the internet, gives a name, brings the progress to a second device, and deletes the online data.
 - The checks on GitHub: the same tests, and the security check.
 
 **The game is right when**
@@ -280,14 +361,15 @@ Each milestone is one pull request. Before the merge, all of this is green:
 - a new player rides, fights, and breaks a gate without help from an adult.
 - every battle can be won with the things that the player can have at that point.
 - the player always knows what to do next: a line of text and an arrow show it.
-- nothing that the player owns gets lost through an update, the pause button, or a closed page.
+- nothing that the player owns gets lost through an update, the pause button, a closed page, a second device, or a server that is away.
 
 **Not checked yet**
 
 - The speed on a real iPad. All measurements come from a computer.
 - The balance of the whole campaign on Hard with a real player.
+- The API on Cloudflare itself. The tests use the same Worker with the SQLite of Node.
 
-## 17. Versions
+## 18. Versions
 
 | Version | Content |
 |---|---|
@@ -295,10 +377,9 @@ Each milestone is one pull request. Before the merge, all of this is green:
 | 0.2 | The map, ten battles, battles at the own castle, all chiefs, the armory |
 | 1.0 | The story with the old king, the crown, and the endless battle |
 | 1.1 | New figures: more realistic and more detailed people, horses, and elephants. This document |
-| 1.2 **[N]** | Player name, progress on the server, and the leaderboard ([issue #4](https://github.com/blackenedstrang/roman-raider/issues/4)) |
+| 1.2 | Player name, progress on the server, secret code, and the lists of the best Romans ([issue #4](https://github.com/blackenedstrang/roman-raider/issues/4)) |
 
-## 18. Open questions
+## 19. Open questions
 
 1. Is Normal right for the first player, or too easy?
 2. Which battle, enemy, or thing does the designer want next?
-3. The questions about the leaderboard are in issue #4.

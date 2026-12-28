@@ -3,6 +3,7 @@ import { chromium } from 'playwright';
 const [out, w = 1112, h = 834] = process.argv.slice(2);
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const c = await b.newContext({ viewport: { width: +w, height: +h }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+await c.addInitScript(() => localStorage.setItem('roman-raider-online-v1', '{"name":"Brave Iron Eagle"}'));
 const p = await c.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => { if (m.type() === 'error') console.log(m.text()); });
 const pic = (n) => p.screenshot({ path: `${out}/${n}.png` });
 await p.goto('http://localhost:5199/?low'); await p.waitForSelector('.title .go');
