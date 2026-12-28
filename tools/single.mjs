@@ -11,8 +11,8 @@ const files = (Array.isArray(made) ? made[0] : made).output;
 const css = files.filter((f) => f.fileName.endsWith('.css')).map((f) => String(f.source)).join('\n');
 const js = files.filter((f) => f.type === 'chunk').map((f) => f.code).join('\n').replaceAll('</script', '<\\/script');
 let html = String(files.find((f) => f.fileName === 'index.html').source);
-// The file has no neighbors, so all links to other files go away.
-html = html.replace(/<script\b[^>]*src=[^>]*><\/script>/g, '').replace(/<link\b[^>]*>/g, '').replace('%VERSION%', '');
+// The file has no neighbors, so the lines that load other files go away. Vite writes each of them on its own line.
+html = html.split('\n').filter((l) => !['<script', '<link'].some((t) => l.trimStart().startsWith(t))).join('\n').replace('%VERSION%', '');
 html = html.replace('</head>', () => `<style>${css}</style></head>`).replace('</body>', () => `<script type="module">${js}</script></body>`);
 if (/(?:src|href)="\.?\//.test(html.slice(0, html.indexOf('<style>')))) throw new Error('A link to another file is left');
 html = html.replace('</title>', '</title><meta name="claude:search" content="Roman Raider, a 3D action game in the browser. The player is a Roman soldier with a horse and an army, raids castles, defends the king, buys armor in an armory, and becomes the king. It has touch buttons for a tablet and also works with keyboard and mouse.">');
