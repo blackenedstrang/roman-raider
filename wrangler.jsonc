@@ -1,9 +1,23 @@
 {
-  // Cloudflare Workers serves the folder "dist" as static files. There is no server code.
+  // Cloudflare Workers serves the folder "dist" as static files. Only /api/* runs the code of src/server/worker.ts.
   // The name must be the same as the name of the Worker in the Cloudflare dashboard.
   "$schema": "https://developers.cloudflare.com/schemas/wrangler.json",
   "name": "roman-raider",
+  "main": "src/server/worker.ts",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist" },
-  "observability": { "enabled": false }
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // The online progress and the best Romans need a D1 database, see docs/DEPLOY.md. Put its id into this line and remove the "//".
+  // Without it the game works, too: the API answers 503, and the progress stays on the device.
+  // "d1_databases": [{ "binding": "DB", "database_name": "roman-raider", "database_id": "THE_ID_OF_THE_DATABASE" }],
+  // The counts are for one minute and for each location of Cloudflare. The API also works without them.
+  "ratelimits": [
+    { "name": "LIMIT_CALLS", "namespace_id": "3101", "simple": { "limit": 120, "period": 60 } },
+    { "name": "LIMIT_KEYS", "namespace_id": "3102", "simple": { "limit": 10, "period": 60 } },
+    { "name": "LIMIT_NEW", "namespace_id": "3103", "simple": { "limit": 20, "period": 60 } }
+  ],
+  // The logs of Cloudflare can hold the address of a visitor, so they stay off.
+  "observability": { "enabled": false },
+  // Cloudflare builds a preview of each pull request only if this block exists. It has no database on purpose:
+  // a preview must never write into the real one.
+  "previews": { "observability": { "enabled": false } }
 }

@@ -27,8 +27,10 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  const { request } = event;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  const { request } = event, { origin, pathname } = new URL(request.url);
+  if (request.method !== 'GET' || origin !== self.location.origin) return;
+  // The names and the progress always come from the server. No store keeps them.
+  if (/^\/api(\/|$)/.test(pathname)) return;
   // The folder of another version is not part of this one.
   if (/^v\d+\.\d+(\/|$)/.test(request.url.slice(self.registration.scope.length))) return;
   event.respondWith((async () => {
