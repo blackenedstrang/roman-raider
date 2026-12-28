@@ -98,14 +98,18 @@ function start(m: Mission): void {
 }
 /** After the last blow there is nothing to pause: the result comes at once, so nobody can lose the gold. */
 function pause(): void { if (state !== 'play') return; if (world.phase !== 'play') { finish(); return; } setState('pause'); sound.fx('click'); paused(); }
-function paused(): void { show(pausePage({ go: click(() => { show(null); setState('play'); }), again: click(() => start(mission)), settings: click(() => settings(paused)), quit: click(() => { if (mission.type === 'endless') reignOver(); else map(); }) })); }
+function paused(): void { show(pausePage({ go: click(() => { show(null); setState('play'); }), again: click(() => { if (mission.type === 'endless') bank(); start(mission); }), settings: click(() => settings(paused)), quit: click(() => { if (mission.type === 'endless') reignOver(); else map(); }) })); }
 
-/** The end of a reign. All gold stays, because each reign ends. */
-function reignOver(): void {
-  const k = save.hard ? 'hard' : 'normal', waves = world.wave + (world.waveOn ? 0 : 1), gift = tribute(waves, world.hard), record = waves > save.best[k];
+/** Keeps the gold and the record of a reign. All gold stays, because each reign ends. */
+function bank(): { waves: number; gift: number; best: number; record: boolean } {
+  const k = world.hard ? 'hard' : 'normal', waves = world.wave + (world.waveOn ? 0 : 1), gift = tribute(waves, world.hard), record = waves > save.best[k];
   save.best[k] = Math.max(save.best[k], waves); save.gold += world.gold + gift; save.kills += world.kills;
   keep();
-  show(reignPage(world, waves, gift, save.best[k], record, { next: click(map), armory: click(shop), again: click(() => start(forever(Math.floor(Math.random() * 4)))) }));
+  return { waves, gift, best: save.best[k], record };
+}
+function reignOver(): void {
+  const { waves, gift, best, record } = bank();
+  show(reignPage(world, waves, gift, best, record, { next: click(map), armory: click(shop), again: click(() => start(forever(Math.floor(Math.random() * 4)))) }));
   setState('end'); if (record && waves > 0) sound.fx('record');
 }
 /** Between two waves the player picks one of three gifts. */

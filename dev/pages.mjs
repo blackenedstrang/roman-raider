@@ -1,7 +1,7 @@
 // Pictures of the map, the armory, and the barracks with some progress: node dev/pages.mjs <outdir> [width] [height]
 import { chromium } from 'playwright';
 const [out, w = 1112, h = 834] = process.argv.slice(2);
-const save = { v: 1, gold: 1480, stars: { bandits: 3, gauls: 2, night: 1, carthage: 3, egypt: 2 }, owned: ['spatha', 'chain', 'lion', 'axe', 'round', 'purple', 'c-blue', 'snow', 'mail'], worn: { weapon: 'axe', armor: 'chain', helmet: 'lion', shield: 'round', cape: 'purple', color: 'c-blue', horse: 'snow', barding: 'mail' }, army: { legion: 12, archers: 4, riders: 2, level: 2 } };
+const save = { v: 1, seen: ['story:night'], gold: 1480, stars: { bandits: 3, gauls: 2, night: 1, carthage: 3, egypt: 2 }, owned: ['spatha', 'chain', 'lion', 'axe', 'round', 'purple', 'c-blue', 'snow', 'mail'], worn: { weapon: 'axe', armor: 'chain', helmet: 'lion', shield: 'round', cape: 'purple', color: 'c-blue', horse: 'snow', barding: 'mail' }, army: { legion: 12, archers: 4, riders: 2, level: 2 } };
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const c = await b.newContext({ viewport: { width: +w, height: +h }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
 await c.addInitScript((s) => localStorage.setItem('roman-raider', s), JSON.stringify(save));

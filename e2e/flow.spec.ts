@@ -102,6 +102,12 @@ test('the old king gives the crown, and the kingdom stands until the eagle falls
   await expect(page.locator('.sheet h2')).toHaveText('The eagle has fallen');
   await expect(page.locator('.waves b')).toHaveText('1');
   expect(await page.evaluate(() => window.game.save.best.normal)).toBe(1);
+  // A new start from the pause page keeps the gold and the record, also when the player changes the difficulty in between.
+  await page.getByRole('button', { name: 'Defend again' }).tap();
+  const gold = await page.evaluate(() => { const g = window.game; g.save.hard = true; g.world().wave = 5; g.world().waveT = 99; g.world().gold = 500; return g.save.gold; });
+  await page.locator('.pause').tap();
+  await page.getByRole('button', { name: 'Start again' }).tap();
+  expect(await page.evaluate(() => [window.game.save.gold, window.game.save.best, window.game.world().wave])).toEqual([gold + 500 + 310, { normal: 6, hard: 0 }, -1]);
 });
 
 test('the list of versions opens, and each old version starts', async ({ page, request }) => {
