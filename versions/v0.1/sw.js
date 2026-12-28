@@ -3,8 +3,8 @@
  * "new" is the newest version of the game at the main address. Old versions live in folders such as /v0.1/
  * with their own service worker and their own store (see tools/archive.mjs).
  */
-const CACHE = 'roman-raider@0.1-ad7590519c63';
-const FILES = ["./","./assets/cinzel-latin-700-normal-T8u2Zdor.woff2","./assets/cinzel-latin-900-normal-BZv-1tDH.woff2","./assets/index-CNWec84R.css","./assets/index-DHmjtmcp.js","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./manifest.webmanifest"];
+const CACHE = 'roman-raider@0.1-ff7a41b63d0a';
+const FILES = ["./","./assets/cinzel-latin-700-normal-T8u2Zdor.woff2","./assets/cinzel-latin-900-normal-BZv-1tDH.woff2","./assets/index-CNWec84R.css","./assets/index-D--yBE8f.js","./icons/icon-180.png","./icons/icon-192.png","./icons/icon-512.png","./manifest.webmanifest"];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
