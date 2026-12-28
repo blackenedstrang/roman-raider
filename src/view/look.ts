@@ -17,6 +17,8 @@ export interface Look {
   weaponColor: number;
   shield: 'none' | 'scutum' | 'round' | 'hoplon' | 'tower' | 'lion' | 'spiked' | 'sun' | 'wood';
   shieldColor: number;
+  /** The sign on the shield. Without it, the shield has the sign of its kind. */
+  sign?: 'legion' | 'lambda' | 'rose' | 'eagle' | 'spiral' | 'claws' | 'waves';
   wide: number;
 }
 export const LOOK: Look = {

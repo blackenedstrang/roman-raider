@@ -4,18 +4,19 @@ import { WALL_H } from '../sim/tuning';
 import type { Ev, Unit } from '../sim/types';
 import type { World } from '../sim/world';
 import type { HorseLook } from './beasts';
+import type { Level } from './build';
 import { buildCastle, flagMaterial, type CastleView } from './castle';
 import { ARCHER, BEAST, BOSS_HORSE, BOSS_LOOK, CASTLE, FLAG, foeHorse, foeLook, kingLook, LEGION, OUR_HORSE, RIDER } from './empires';
 import { Effects } from './fx';
 import type { Look } from './look';
-import { paint } from './material';
+import { fine, paint } from './material';
 import { Elephant, Man, Steed, type ManAct, type ManPose } from './rig';
 import { buildScenery } from './scenery';
 import { AIR, type Air } from './themes';
 import { lootGeometry, makeBallista, makeCatapult, makeChest, makeEagle, makePot, makeRam, shotGeometry } from './things';
 
 export interface HeroDress { look: Look; horse: HorseLook }
-interface Actor { u: Unit; root: THREE.Group; man: Man | null; steed: Steed | null; elephant: Elephant | null; engine: { group: THREE.Group; arm: THREE.Object3D } | null; step: number; px: number; pz: number; speed: number; scale: number }
+interface Actor { u: Unit; root: THREE.Group; man: Man | null; steed: Steed | null; elephant: Elephant | null; engine: { group: THREE.Group; arm: THREE.Object3D } | null; step: number; px: number; pz: number; speed: number; scale: number; level: Level }
 const POWER_COLOR = { none: 0xe8f4ff, fire: 0xff8a20, ice: 0x70d8ff, lightning: 0xb0a0ff };
 const ALLY = new THREE.Color(0x4fd06a), FOE = new THREE.Color(0xf0432f);
 
@@ -54,12 +55,16 @@ export class Stage {
   private eye = new THREE.Vector3();
   private fresh = true;
   private slow = 0;
+  /** Soldiers whose finer figure is not made yet. */
+  private soon: Actor[] = [];
+  /** A slow device draws simpler figures. */
+  private plain = false;
   private ratio = 1;
   tier: number;
   private kingAge = 0;
 
   constructor(host: HTMLElement, dress: HeroDress, tier = 1) {
-    this.dress = dress; this.tier = tier;
+    this.dress = dress; this.tier = tier; if (tier === 0) this.simple();
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.02;
@@ -95,7 +100,7 @@ export class Stage {
   load(w: World, dress: HeroDress): void {
     this.dress = dress; this.kingAge = w.m.king; this.slashColor = POWER_COLOR[w.stats.power ?? 'none'];
     for (const a of this.actors.values()) { a.man?.dispose(); a.steed?.dispose(); a.elephant?.dispose(); }
-    this.actors.clear(); this.freeHorse?.dispose();
+    this.actors.clear(); this.soon = []; this.freeHorse?.dispose();
     this.scene.traverse((o) => { const m = o as THREE.Mesh; if ((m.isMesh || (o as THREE.Points).isPoints) && !Object.values(this.loot).includes(m as never) && !Object.values(this.shots).includes(m as never) && m !== this.bars && m !== this.beacon) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((q) => { const map = (q as THREE.MeshStandardMaterial).map; if (map && map.image && (map.image as HTMLCanvasElement).width > 900) map.dispose(); q.dispose(); }); } });
     this.world = w;
     const a = (this.air = AIR[w.m.theme]);
@@ -118,9 +123,9 @@ export class Stage {
     this.pots = w.pots.map((p) => { const m = makePot(); m.position.set(p.x, 0, p.z); this.things.add(m); return m; });
     this.ram = w.ram ? makeRam() : null; if (this.ram) this.things.add(this.ram.group);
     this.ballistas = w.ballistas.map((b) => { const m = makeBallista(); m.group.position.set(b.x, 0, b.z); this.things.add(m.group); return m; });
-    this.freeHorse = new Steed(dress.horse); this.scene.add(this.freeHorse.root);
+    this.freeHorse = new Steed(dress.horse, this.plain ? 1 : 0); this.scene.add(this.freeHorse.root);
     this.yaw = w.hero.yaw; this.pitch = 0.28; this.fresh = true; this.shake = 0;
-    this.sync(0.016);
+    this.sync(0.016); while (this.soon.length) this.prepare();
     this.renderer.compile(this.scene, this.camera);
   }
 
@@ -139,20 +144,21 @@ export class Stage {
   private actor(u: Unit): Actor {
     let a = this.actors.get(u.id);
     if (a) return a;
-    const e = u.empire, root = new THREE.Group();
-    a = { u, root, man: null, steed: null, elephant: null, engine: null, step: Math.random() * 6, px: u.x, pz: u.z, speed: 0, scale: 1 };
+    const e = u.empire, root = new THREE.Group(), level = this.star(u) ? (this.plain ? 1 : 0) : 2;
+    a = { u, root, level, man: null, steed: null, elephant: null, engine: null, step: Math.random() * 6, px: u.x, pz: u.z, speed: 0, scale: 1 };
+    if (level === 2) this.soon.push(a);
     const foe = u.side === 1;
     if (u.kind === 'elephant' || u.boss?.body === 'elephant') {
-      const [c, t, d] = BEAST[e] ?? BEAST.Carthage!; a.elephant = new Elephant(c, t, d); root.add(a.elephant.root);
-      a.man = new Man(u.boss ? BOSS_LOOK[u.boss.id] ?? foeLook(e, 'spear', 0) : foeLook(e, 'spear', u.id)); a.man.root.position.set(0, 3.6, -0.1); a.elephant.bones[0]!.add(a.man.root); a.man.root.position.set(0, 1.35, -0.1);
+      const [c, t, d] = BEAST[e] ?? BEAST.Carthage!; a.elephant = new Elephant(c, t, d, level); root.add(a.elephant.root);
+      a.man = new Man(u.boss ? BOSS_LOOK[u.boss.id] ?? foeLook(e, 'spear', 0) : foeLook(e, 'spear', u.id), level); a.man.root.position.set(0, 3.6, -0.1); a.elephant.bones[0]!.add(a.man.root); a.man.root.position.set(0, 1.35, -0.1);
       a.scale = u.boss ? u.boss.scale : 1;
-    } else if (u.kind === 'siege') { a.engine = makeCatapult(0x6a2020); a.engine.group.rotation.y = Math.PI; root.add(a.engine.group); a.man = new Man(foeLook(e, 'sword', u.id)); a.man.root.position.set(2.1, 0, 0.6); root.add(a.man.root); }
+    } else if (u.kind === 'siege') { a.engine = makeCatapult(0x6a2020); a.engine.group.rotation.y = Math.PI; root.add(a.engine.group); a.man = new Man(foeLook(e, 'sword', u.id), level); a.man.root.position.set(2.1, 0, 0.6); root.add(a.man.root); }
     else if (u.kind === 'eagle') root.add(makeEagle());
     else {
       const l = u.kind === 'hero' ? this.dress.look : u.kind === 'king' ? kingLook(this.kingAge) : u.kind === 'legion' ? LEGION : u.kind === 'archer' ? ARCHER : u.kind === 'rider' ? RIDER : u.boss ? BOSS_LOOK[u.boss.id] ?? foeLook(e, 'brute', 0) : foeLook(e, u.kind, u.id);
-      a.man = new Man(l);
+      a.man = new Man(l, level);
       root.add(a.man.root);
-      if (u.kind === 'rider' || u.kind === 'horseman' || u.boss?.body === 'rider') { a.steed = new Steed(foe ? (u.boss && BOSS_HORSE[u.boss.id]) || foeHorse(e) : OUR_HORSE); root.add(a.steed.root); }
+      if (u.kind === 'rider' || u.kind === 'horseman' || u.boss?.body === 'rider') { a.steed = new Steed(foe ? (u.boss && BOSS_HORSE[u.boss.id]) || foeHorse(e) : OUR_HORSE, level); root.add(a.steed.root); }
       a.scale = u.boss ? u.boss.scale : u.kind === 'brute' ? 1.3 : u.kind === 'king' ? 1.08 : 1;
     }
     root.scale.setScalar(a.scale);
@@ -161,6 +167,22 @@ export class Stage {
     this.actors.set(u.id, a);
     return a;
   }
+
+  /** From now on this device draws simpler figures and surfaces. */
+  private simple(): void { this.plain = true; fine.value = 0; this.freeHorse?.detail(1); }
+  /** The hero, the king, and the chiefs always have all their details. */
+  private star(u: Unit): boolean { return u.kind === 'hero' || u.kind === 'king' || !!u.boss; }
+  /** Soldiers near the camera have more details. Only one soldier changes in each picture, because a new figure needs some time. */
+  private detail(): void {
+    for (const a of this.actors.values()) {
+      const d = dist(a.u.x, a.u.z, this.eye.x, this.eye.z) / (a.elephant ? 2 : 1), want: Level = this.star(a.u) ? (this.plain ? 1 : 0) : !this.plain && d < (a.level === 2 ? 12 : 15) ? 1 : 2;
+      if (want === a.level) continue;
+      a.level = want; for (const f of [a.man, a.steed, a.elephant]) f?.detail(want);
+      return;
+    }
+    this.prepare();
+  }
+  private prepare(): void { const a = this.soon.shift(); if (a && !this.plain) for (const f of [a.man, a.steed, a.elephant]) f?.prepare(1); }
 
   private poseOf(u: Unit, a: Actor): ManPose {
     const w = this.world!, p: ManPose = { act: 'stand', t: u.at, dur: Math.max(0.01, u.dur), speed: a.speed, step: a.step, mounted: !!a.steed, guard: false, big: u.kind === 'brute' || !!u.boss };
@@ -307,16 +329,16 @@ export class Stage {
     const g = w.goal(), b = this.beacon, far = dist(g.x, g.z, h.x, h.z);
     b.visible = g.show && far > 9 && !(w.boss && w.alive(w.boss)) && (w.m.type === 'raid' || far > 30); b.position.set(g.x, 0, g.z); b.scale.set(1.1, 16, 1.1); (b.material as THREE.ShaderMaterial).uniforms.t!.value = t;
 
-    this.moveCamera(dt);
+    this.moveCamera(dt); this.detail();
     this.scenery!.tick(t, this.camera.position);
     const s = this.air.sunAt, n = Math.hypot(...s), cx = h.x + Math.sin(this.yaw) * 9, cz = h.z + Math.cos(this.yaw) * 9;
     this.sun.target.position.set(Math.round(cx * 4) / 4, 0, Math.round(cz * 4) / 4);
     this.sun.position.copy(this.sun.target.position).add(new THREE.Vector3(s[0], s[1], s[2]).multiplyScalar(70 / n));
     fx.tick(dt, (this.renderer.domElement.height * 0.5) / Math.tan((this.camera.fov * Math.PI) / 360));
     this.renderer.render(this.scene, this.camera);
-    // A slow device gets fewer pixels.
+    // A slow device gets fewer pixels, and then simpler figures.
     this.slow = lerp(this.slow, dt, 0.02);
-    if (this.slow > 1 / 38 && this.ratio > 0.75 && this.time > 3) { this.ratio = Math.max(0.75, this.ratio - 0.25); this.slow = 0.016; this.resize(); }
+    if (this.slow > 1 / 38 && this.ratio > 0.75 && this.time > 3) { this.ratio = Math.max(0.75, this.ratio - 0.25); this.slow = 0.016; this.resize(); if (this.ratio <= 1 && !this.plain) this.simple(); }
   }
 
   private weather(dt: number): void {

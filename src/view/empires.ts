@@ -5,14 +5,14 @@ import type { Style } from './themes';
 
 /** The clothes of each empire. The first part is for all its soldiers, the rest changes it for one kind of soldier. */
 const BASE: Record<string, Partial<Look>> = {
-  Bandits: { tunic: 0x5c6b3a, trim: 0x9a7a4a, armor: 'leather', armorColor: 0x7a4a26, helmet: 'hood', helmetColor: 0x46532f, weapon: 'spatha', shield: 'none', beard: 0x2a1a10, crest: 0x46532f },
-  Gauls: { tunic: 0x2f6a5a, trim: 0xd0a040, armor: 'none', helmet: 'none', hair: 0xb8662a, beard: 0xb8662a, weapon: 'spatha', shield: 'wood', shieldColor: 0x3a7a5a, helmetColor: 0xb8903a },
-  Carthage: { tunic: 0xf0e8d8, trim: 0xe0ac3c, armor: 'chain', armorColor: 0xb0a890, helmet: 'cone', helmetColor: 0xd8a83a, skin: 0xb07a4a, shield: 'round', shieldColor: 0x6a2a8a, weapon: 'scimitar', hair: 0x18100c, beard: 0x18100c },
-  Egypt: { tunic: 0xf4ecd8, trim: 0xf0c040, armor: 'none', helmet: 'nemes', helmetColor: 0x2456a8, skin: 0x9a6238, shield: 'round', shieldColor: 0x2f8f9a, weapon: 'khopesh', hair: 0x100c0a },
-  Sparta: { tunic: 0x1d3f8f, trim: 0xe0ac3c, armor: 'muscle', armorColor: 0xc98a3a, helmet: 'corinth', helmetColor: 0xc98a3a, crest: 0x1d3f8f, shield: 'hoplon', shieldColor: 0x1d3f8f, weapon: 'gladius', cape: 0x1d3f8f },
-  Vikings: { tunic: 0x4a5a6a, trim: 0xb0b8c0, armor: 'fur', armorColor: 0x6d5a48, helmet: 'horned', helmetColor: 0x9aa4ae, hair: 0xd8b060, beard: 0xd8a850, shield: 'wood', shieldColor: 0x7a2a20, weapon: 'axe', skin: 0xf0c4a0 },
-  Persia: { tunic: 0x6a2348, trim: 0xf0c040, armor: 'scales', armorColor: 0xc9a040, helmet: 'turban', helmetColor: 0xe8d8b0, crest: 0xffffff, skin: 0xb8804e, shield: 'round', shieldColor: 0x6a2348, weapon: 'scimitar', beard: 0x140e0a, hair: 0x140e0a },
-  Dark: { tunic: 0x241a2a, trim: 0xc9402a, armor: 'plate', armorColor: 0x3a3442, helmet: 'skull', helmetColor: 0xb8b0a4, shield: 'spiked', shieldColor: 0x2a2030, weapon: 'spatha', skin: 0xa8a098, cape: 0x4a1014, capeKind: 'rags' },
+  Bandits: { sign: 'claws', tunic: 0x5c6b3a, trim: 0x9a7a4a, armor: 'leather', armorColor: 0x7a4a26, helmet: 'hood', helmetColor: 0x46532f, weapon: 'spatha', shield: 'none', beard: 0x2a1a10, crest: 0x46532f },
+  Gauls: { sign: 'spiral', tunic: 0x2f6a5a, trim: 0xd0a040, armor: 'none', helmet: 'none', hair: 0xb8662a, beard: 0xb8662a, weapon: 'spatha', shield: 'wood', shieldColor: 0x3a7a5a, helmetColor: 0xb8903a },
+  Carthage: { sign: 'rose', tunic: 0xf0e8d8, trim: 0xe0ac3c, armor: 'chain', armorColor: 0xb0a890, helmet: 'cone', helmetColor: 0xd8a83a, skin: 0xb07a4a, shield: 'round', shieldColor: 0x6a2a8a, weapon: 'scimitar', hair: 0x18100c, beard: 0x18100c },
+  Egypt: { sign: 'eagle', tunic: 0xf4ecd8, trim: 0xf0c040, armor: 'none', helmet: 'nemes', helmetColor: 0x2456a8, skin: 0x9a6238, shield: 'round', shieldColor: 0x2f8f9a, weapon: 'khopesh', hair: 0x100c0a },
+  Sparta: { sign: 'lambda', tunic: 0x1d3f8f, trim: 0xe0ac3c, armor: 'muscle', armorColor: 0xc98a3a, helmet: 'corinth', helmetColor: 0xc98a3a, crest: 0x1d3f8f, shield: 'hoplon', shieldColor: 0x1d3f8f, weapon: 'gladius', cape: 0x1d3f8f },
+  Vikings: { sign: 'spiral', tunic: 0x4a5a6a, trim: 0xb0b8c0, armor: 'fur', armorColor: 0x6d5a48, helmet: 'horned', helmetColor: 0x9aa4ae, hair: 0xd8b060, beard: 0xd8a850, shield: 'wood', shieldColor: 0x7a2a20, weapon: 'axe', skin: 0xf0c4a0 },
+  Persia: { sign: 'waves', tunic: 0x6a2348, trim: 0xf0c040, armor: 'scales', armorColor: 0xc9a040, helmet: 'turban', helmetColor: 0xe8d8b0, crest: 0xffffff, skin: 0xb8804e, shield: 'round', shieldColor: 0x6a2348, weapon: 'scimitar', beard: 0x140e0a, hair: 0x140e0a },
+  Dark: { sign: 'claws', tunic: 0x241a2a, trim: 0xc9402a, armor: 'plate', armorColor: 0x3a3442, helmet: 'skull', helmetColor: 0xb8b0a4, shield: 'spiked', shieldColor: 0x2a2030, weapon: 'spatha', skin: 0xa8a098, cape: 0x4a1014, capeKind: 'rags' },
 };
 const cache = new Map<string, Look>();
 export function foeLook(empire: string, kind: Kind, id: number): Look {
@@ -37,7 +37,7 @@ export const BEAST: Record<string, [number, number, boolean]> = { Carthage: [0x6
 
 export const LEGION = look({});
 export const ARCHER = look({ armor: 'leather', armorColor: 0x7a4a26, helmet: 'legion', crest: -1, weapon: 'bow', shield: 'none', wide: 0.95 });
-export const RIDER = look({ armor: 'chain', shield: 'round', capeKind: 'plain', weapon: 'spatha', crest: 0xf4f0e6 });
+export const RIDER = look({ sign: 'eagle', armor: 'chain', shield: 'round', capeKind: 'plain', weapon: 'spatha', crest: 0xf4f0e6 });
 export const OUR_HORSE: HorseLook = { coat: 0x7a4a2a, mane: 0x1e120a, cloth: 0xa8231c, trim: 0xe0ac3c, armor: 'saddle', extra: 'none' };
 export const kingLook = (age: number): Look => look({ armor: 'robe', tunic: 0x7a1530, trim: 0xf2c14a, helmet: 'crown', capeKind: 'fur', cape: 0x8a1020, weapon: 'spatha', shield: 'none', hair: [0x6a4a2a, 0x9a8a7a, 0xe8e8e8][age]!, beard: [0x6a4a2a, 0x9a8a7a, 0xf4f4f4][age]! });
 
@@ -45,12 +45,12 @@ export const BOSS_LOOK: Record<string, Look> = {
   grix: look({ tunic: 0x6a2f20, trim: 0xd9a441, armor: 'fur', armorColor: 0x4a3424, helmet: 'wolf', helmetColor: 0x6a625a, beard: 0x1a100a, weapon: 'bigaxe', shield: 'none', capeKind: 'rags', cape: 0x3a2a20, wide: 1.18 }),
   grix2: look({ tunic: 0x7a1f18, trim: 0xe0ac3c, armor: 'plate', armorColor: 0x5a4a40, helmet: 'wolf', helmetColor: 0x3a3230, beard: 0x1a100a, weapon: 'bigaxe', weaponColor: 0xe0c070, shield: 'none', capeKind: 'rags', cape: 0x5a1a14, wide: 1.22 }),
   vercan: look({ tunic: 0x2f6a5a, trim: 0xe0b040, armor: 'fur', armorColor: 0x8a5a30, helmet: 'horned', helmetColor: 0xd8a83a, hair: 0xb8662a, beard: 0xc06a28, weapon: 'bigaxe', shield: 'none', capeKind: 'plain', cape: 0x2f6a5a, wide: 1.2 }),
-  hanno: look({ tunic: 0x6a2a8a, trim: 0xf0c040, armor: 'scales', armorColor: 0xe0b040, helmet: 'cone', helmetColor: 0xf0c040, skin: 0xb07a4a, beard: 0x18100c, weapon: 'spear', shield: 'round', shieldColor: 0x6a2a8a, capeKind: 'plain', cape: 0x6a2a8a }),
+  hanno: look({ sign: 'rose', tunic: 0x6a2a8a, trim: 0xf0c040, armor: 'scales', armorColor: 0xe0b040, helmet: 'cone', helmetColor: 0xf0c040, skin: 0xb07a4a, beard: 0x18100c, weapon: 'spear', shield: 'round', shieldColor: 0x6a2a8a, capeKind: 'plain', cape: 0x6a2a8a }),
   khefru: look({ tunic: 0xf4ecd8, trim: 0xf0c040, armor: 'scales', armorColor: 0xf0c040, helmet: 'nemes', helmetColor: 0x1f4fb0, skin: 0x9a6238, weapon: 'staff', weaponColor: 0x50e0ff, shield: 'none', capeKind: 'plain', cape: 0x2f8f9a }),
-  rider: look({ tunic: 0x18141a, trim: 0xc9402a, armor: 'plate', armorColor: 0x26222c, helmet: 'corinth', helmetColor: 0x2a2630, crest: 0xb02018, skin: 0x5a4a50, weapon: 'spatha', weaponColor: 0x9a8aa8, shield: 'spiked', shieldColor: 0x1a141c, capeKind: 'rags', cape: 0x5a0c10 }),
-  leonax: look({ tunic: 0x1d3f8f, trim: 0xf0c040, armor: 'muscle', armorColor: 0xe0a83a, helmet: 'corinth', helmetColor: 0xe0a83a, crest: 0xd8302a, weapon: 'spear', shield: 'hoplon', shieldColor: 0xb02018, capeKind: 'plain', cape: 0xb02018, wide: 1.12 }),
+  rider: look({ sign: 'claws', tunic: 0x18141a, trim: 0xc9402a, armor: 'plate', armorColor: 0x26222c, helmet: 'corinth', helmetColor: 0x2a2630, crest: 0xb02018, skin: 0x5a4a50, weapon: 'spatha', weaponColor: 0x9a8aa8, shield: 'spiked', shieldColor: 0x1a141c, capeKind: 'rags', cape: 0x5a0c10 }),
+  leonax: look({ sign: 'lambda', tunic: 0x1d3f8f, trim: 0xf0c040, armor: 'muscle', armorColor: 0xe0a83a, helmet: 'corinth', helmetColor: 0xe0a83a, crest: 0xd8302a, weapon: 'spear', shield: 'hoplon', shieldColor: 0xb02018, capeKind: 'plain', cape: 0xb02018, wide: 1.12 }),
   ragnar: look({ tunic: 0x3a5a7a, trim: 0xc0e0ff, armor: 'fur', armorColor: 0xd8e4f0, helmet: 'horned', helmetColor: 0x8fc8f0, hair: 0xe8f4ff, beard: 0xe8f4ff, skin: 0x9ac4e0, weapon: 'ice', weaponColor: 0x9fe0ff, shield: 'none', capeKind: 'fur', cape: 0x4a7aa8, wide: 1.25 }),
-  daraxes: look({ tunic: 0x8a1f58, trim: 0xf0c040, armor: 'scales', armorColor: 0xf0c040, helmet: 'turban', helmetColor: 0xf4ecd8, crest: 0xffffff, skin: 0xb8804e, beard: 0x140e0a, weapon: 'scimitar', shield: 'sun', shieldColor: 0x8a1f58, capeKind: 'plain', cape: 0x8a1f58 }),
+  daraxes: look({ sign: 'waves', tunic: 0x8a1f58, trim: 0xf0c040, armor: 'scales', armorColor: 0xf0c040, helmet: 'turban', helmetColor: 0xf4ecd8, crest: 0xffffff, skin: 0xb8804e, beard: 0x140e0a, weapon: 'scimitar', shield: 'sun', shieldColor: 0x8a1f58, capeKind: 'plain', cape: 0x8a1f58 }),
   malachar: look({ tunic: 0x1c121e, trim: 0xff5a2a, armor: 'plate', armorColor: 0x2c2634, helmet: 'dragon', helmetColor: 0x3a3040, crest: 0xff5a2a, skin: 0x6a5a68, weapon: 'flame', shield: 'none', capeKind: 'rags', cape: 0x7a1014, wide: 1.2 }),
 };
 export const BOSS_HORSE: Record<string, HorseLook> = {

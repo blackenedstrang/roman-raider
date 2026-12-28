@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { clamp } from '../sim/math';
 import { EL, elephantGeometry, ELEPHANT_BONES, H, HORSE_BONES, horseGeometry, type HorseLook } from './beasts';
+import type { Level } from './build';
 import { paint, type Paint } from './material';
 import type { Look } from './look';
-import { B, MAN_BONES, manGeometry } from './men';
+import { manBones } from './body';
+import { B, manGeometry } from './men';
 
 /** A figure with bones. It is one mesh with one draw call. */
 class Figure {
@@ -52,8 +54,12 @@ const ease = (x: number): number => { const t = clamp(x, 0, 1); return t * t * (
 export class Man extends Figure {
   private time = Math.random() * 9;
   private lookNow: Look;
-  constructor(look: Look) { super(manGeometry(look), MAN_BONES, 2.6); this.lookNow = look; }
-  dress(l: Look): void { if (l !== this.lookNow) { this.lookNow = l; this.mesh.geometry = manGeometry(l); } }
+  constructor(look: Look, private level: Level = 0) { super(manGeometry(look, level), manBones(look.wide), 2.6); this.lookNow = look; }
+  dress(l: Look): void { if (l !== this.lookNow) { this.lookNow = l; this.mesh.geometry = manGeometry(l, this.level); } }
+  /** Fewer triangles for people who are far away. */
+  detail(l: Level): void { if (l !== this.level) { this.level = l; this.mesh.geometry = manGeometry(this.lookNow, l); } }
+  /** Makes the figure for a level now, so that a later change needs no time. */
+  prepare(l: Level): void { manGeometry(this.lookNow, l); }
 
   pose(p: ManPose, dt: number): void {
     this.time += dt;
@@ -156,6 +162,8 @@ export class Man extends Figure {
     if (p.act !== 'spin') this.root.userData.spin = 0;
     // The shield stays upright when the arm bends.
     if (armed) this.set(B.shield, -(this.want[B.armL * 3]! + this.want[B.foreL * 3]!) * 0.9, 0, -0.1);
+    // The feet stay almost flat on the ground.
+    for (const [foot, leg, shin] of [[B.footL, B.legL, B.shinL], [B.footR, B.legR, B.shinR]] as const) { const tip = this.want[B.hips * 3]! + this.want[leg * 3]! + this.want[shin * 3]!; this.set(foot, p.act === 'dead' || p.act === 'down' ? 0.5 : clamp(-tip * (run > 0.05 ? 0.72 : 1), -0.55, 0.6), 0, -this.want[leg * 3 + 2]! * 0.8); }
     this.blend(dt, rate);
     const hips = this.bones[0]!;
     hips.position.y = this.rest[0]!.y + hipY;
@@ -169,8 +177,10 @@ export class Steed extends Figure {
   private time = Math.random() * 9;
   private lookNow: HorseLook;
   readonly seat = new THREE.Vector3(0, 1.6, -0.02);
-  constructor(l: HorseLook) { super(horseGeometry(l), HORSE_BONES, 3); this.lookNow = l; }
-  dress(l: HorseLook): void { if (l !== this.lookNow) { this.lookNow = l; this.mesh.geometry = horseGeometry(l); } }
+  constructor(l: HorseLook, private level: Level = 0) { super(horseGeometry(l, level), HORSE_BONES, 3); this.lookNow = l; }
+  dress(l: HorseLook): void { if (l !== this.lookNow) { this.lookNow = l; this.mesh.geometry = horseGeometry(l, this.level); } }
+  detail(l: Level): void { if (l !== this.level) { this.level = l; this.mesh.geometry = horseGeometry(this.lookNow, l); } }
+  prepare(l: Level): void { horseGeometry(this.lookNow, l); }
   pose(speed: number, step: number, air: number, dt: number, dead = 0): void {
     this.time += dt;
     const T = this.time, run = clamp(speed / 12, 0, 1.1), s = Math.sin(step), c = Math.cos(step), gallop = clamp((speed - 5) / 5, 0, 1), a = 0.3 * Math.min(1, speed / 2) + 0.55 * run;
@@ -194,7 +204,9 @@ export class Steed extends Figure {
 
 export class Elephant extends Figure {
   private time = Math.random() * 9;
-  constructor(cloth: number, trim: number, dark = false) { super(elephantGeometry(cloth, trim, dark), ELEPHANT_BONES, 5); }
+  constructor(private cloth: number, private trim: number, private dark = false, private level: Level = 0) { super(elephantGeometry(cloth, trim, dark, level), ELEPHANT_BONES, 5); }
+  detail(l: Level): void { if (l !== this.level) { this.level = l; this.mesh.geometry = elephantGeometry(this.cloth, this.trim, this.dark, l); } }
+  prepare(l: Level): void { elephantGeometry(this.cloth, this.trim, this.dark, l); }
   pose(speed: number, step: number, act: 'walk' | 'stomp' | 'charge' | 'roar', k: number, dt: number, dead = 0): void {
     this.time += dt;
     const T = this.time, a = 0.12 + Math.min(1, speed / 4) * 0.32, on = speed > 0.3 ? 1 : 0;

@@ -83,7 +83,7 @@ export class Showroom {
     let url = this.pictures.get(i.id);
     if (url) return url;
     const d = dressOf({}, [], i), horse = i.slot === 'horse' || i.slot === 'barding';
-    const whole = horse ? horseGeometry(d.horse) : manGeometry(d.look), bones = PARTS[i.slot];
+    const whole = horse ? horseGeometry(d.horse, 1) : manGeometry(d.look, 1), bones = PARTS[i.slot];
     const g = bones ? part(whole, bones) : whole.clone(), m = new THREE.Mesh(g, paint()), turn = new THREE.Group(), tilt = new THREE.Group();
     const [yaw, roll] = i.slot === 'weapon' ? [Math.PI / 2, 0.72] : i.slot === 'cape' ? [Math.PI + 0.45, 0] : horse ? [1.05, 0] : [0.42, 0];
     turn.rotation.y = yaw; tilt.rotation.z = roll; turn.add(m); tilt.add(turn); this.photo.add(tilt);
@@ -103,7 +103,7 @@ const PARTS: Partial<Record<Slot, number[]>> = { weapon: [B.weapon], helmet: [B.
 /** The triangles of a figure that belong to some of its bones. */
 function part(g: THREE.BufferGeometry, bones: number[]): THREE.BufferGeometry {
   const q = new THREE.BufferGeometry(), skin = g.attributes.skinIndex!, old = g.index!, list: number[] = [];
-  for (const k of ['position', 'normal', 'color', 'mr'] as const) q.setAttribute(k, g.attributes[k]!.clone());
+  for (const k of ['position', 'normal', 'color', 'mr', 'uv'] as const) q.setAttribute(k, g.attributes[k]!.clone());
   for (let i = 0; i < old.count; i += 3) if (bones.includes(skin.getX(old.getX(i)))) list.push(old.getX(i), old.getX(i + 1), old.getX(i + 2));
   q.setIndex(list);
   return q;
