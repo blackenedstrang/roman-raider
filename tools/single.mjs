@@ -15,6 +15,7 @@ let html = String(files.find((f) => f.fileName === 'index.html').source);
 html = html.replace(/<script\b[^>]*src=[^>]*><\/script>/g, '').replace(/<link\b[^>]*>/g, '').replace('%VERSION%', '');
 html = html.replace('</head>', () => `<style>${css}</style></head>`).replace('</body>', () => `<script type="module">${js}</script></body>`);
 if (/(?:src|href)="\.?\//.test(html.slice(0, html.indexOf('<style>')))) throw new Error('A link to another file is left');
+html = html.replace('</title>', '</title><meta name="claude:search" content="Roman Raider, a 3D action game in the browser. The player is a Roman soldier with a horse and an army, raids castles, defends the king, buys armor in an armory, and becomes the king. It has touch buttons for a tablet and also works with keyboard and mouse.">');
 mkdirSync('single', { recursive: true });
 writeFileSync('single/roman-raider.html', html);
 console.log(`single/roman-raider.html is ready: ${Math.round(html.length / 1024)} KB`);
