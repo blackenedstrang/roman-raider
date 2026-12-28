@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { BOONS, forever, foreverWave, threeBoons } from '../src/sim/forever';
 import { baseArmy, baseStats, firstOf, heroStats, ITEMS, SLOTS, statsOf, TRAINING, trainPrice, wornItem, type Troop } from '../src/sim/gear';
 import { isOpen, MISSIONS, missionById, nextMission, rewardOf } from '../src/sim/missions';
 import { BOSSES } from '../src/sim/tuning';
 import { noInput } from '../src/sim/types';
+import { Rng } from '../src/sim/math';
+import { Robot } from '../src/sim/robot';
 import { World } from '../src/sim/world';
 import { PICTURE } from '../src/view/wardrobe';
 
@@ -43,6 +46,42 @@ describe('the fight', () => {
       w.step(1 / 60, { ...noInput(), attack: true }); for (let i = 0; i < 12; i++) w.step(1 / 60, noInput());
       expect(a.hp).toBeLessThan(a.maxHp); expect(b.hp < b.maxHp).toBe(open);
     }
+  });
+});
+describe('the kingdom forever', () => {
+  const rich = (): World => { const all = ITEMS.map((i) => i.id), best = Object.fromEntries(SLOTS.map((s) => [s, ITEMS.filter((i) => i.slot === s && i.need !== 'king').at(-1)!.id])); return new World(forever(), { hero: heroStats(best, all), army: { legion: 14, archers: 6, riders: 4, level: 4 }, seed: 3 }); };
+  it('sends bigger waves from other empires, and a chief every fifth time', () => {
+    const size = (n: number) => Object.values(foreverWave(n, new Rng(n)).kinds).reduce((a, b) => a + b, 0);
+    expect(size(0)).toBeLessThan(size(8)); for (let n = 0; n < 80; n++) { expect(size(n)).toBeLessThanOrEqual(26); expect(!!foreverWave(n, new Rng(n)).boss).toBe(n % 5 === 4); }
+    expect(new Set([0, 1, 2, 3, 5, 6, 7].map((n) => foreverWave(n, new Rng(1)).empire)).size).toBeGreaterThan(4);
+  });
+  it('waits for the choice of a gift, and each gift does something', () => {
+    for (const b of BOONS) {
+      const w = rich(), see = () => JSON.stringify([w.stats, w.army, w.lives, w.furyMeter, w.gates[0]!.maxHp, w.king!.maxHp, w.allies().map((u) => u.maxHp), w.hero.maxHp]), old = see(), t = w.t;
+      w.offer = [b]; w.step(1 / 60, noInput()); expect(w.t).toBe(t);
+      w.take('nothing' as never); expect(w.offer).not.toBeNull();
+      w.take(b.id); expect(see(), b.id).not.toBe(old); w.step(1 / 60, noInput()); expect(w.t).toBeGreaterThan(t);
+    }
+  });
+  it('offers a gift only as often as it is permitted', () => { const taken = Object.fromEntries(BOONS.map((b) => [b.id, b.most])); expect(threeBoons(taken, new Rng(1))).toEqual([]); delete taken.life; expect(threeBoons(taken, new Rng(1)).map((b) => b.id)).toEqual(['life']); });
+  it('does not change the saved army or the gear of the hero', () => { const army = baseArmy(), hero = baseStats(), w = new World(forever(), { hero, army }); w.offer = BOONS; w.take('legion'); w.offer = BOONS; w.take('blade'); expect(army).toEqual(baseArmy()); expect(hero).toEqual(baseStats()); });
+  it('offers no gift to a hero who fell with his last life', () => {
+    for (const lives of [0, 1]) {
+      const w = rich(); w.wave = 2; w.waveOn = true; w.units = w.units.filter((u) => u.side === 0); w.lives = lives + 1;
+      w.hurt(w.hero, 1e6, 0, 0, { heavy: false, knock: 0, by: null }); w.step(1 / 60, noInput()); expect(w.waveOn).toBe(false); expect(!!w.offer).toBe(lives > 0);
+    }
+  });
+  it('lets a chief call his guards only on his side of the closed gate', () => {
+    for (let seed = 1; seed < 6; seed++) {
+      const w = new World(forever(), { hero: baseStats(), army: { ...baseArmy(), legion: 0, archers: 0 }, seed }), g = w.gates[0]!; w.units = [w.hero, w.king!]; w.wave = 0; w.waveOn = true; w.hero.z = g.z - 8;
+      const u = w.spawnBoss('khefru', 0, g.z - 3); u.hp = u.maxHp * 0.7; u.cool = 0;
+      for (let i = 0; i < 90 && u.summons === 0; i++) w.step(1 / 60, noInput());
+      expect(u.summons).toBe(1); const guards = w.units.filter((v) => v.side === 1 && v !== u); expect(guards.length).toBeGreaterThan(1); for (const v of guards) expect(v.z).toBeLessThan(g.z);
+    }
+  });
+  it('stands for some waves with good gear, and falls one day', () => {
+    const w = rich(), r = new Robot(); for (let i = 0; i < 60 * 60 * 60 && w.phase === 'play'; i++) { if (w.offer) w.take(w.offer[0]!.id); w.step(1 / 60, r.think(w, 1 / 60)); w.events.length = 0; }
+    expect(w.phase).toBe('lost'); expect(w.wave).toBeGreaterThan(8); expect(w.wave).toBeLessThan(50);
   });
 });
 describe('the campaign', () => {

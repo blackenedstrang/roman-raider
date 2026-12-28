@@ -4,6 +4,7 @@ import './ui/style.css';
 import { Sound } from './audio';
 import { freshSave, loadSave, storeSave } from './core/save';
 import { clamp, dist } from './sim/math';
+import { forever, tribute } from './sim/forever';
 import { baseStats, heroStats } from './sim/gear';
 import { MISSIONS, rewardOf } from './sim/missions';
 import { Robot } from './sim/robot';
@@ -14,14 +15,16 @@ import { Controls } from './ui/controls';
 import { h, svg } from './ui/dom';
 import { Hud } from './ui/hud';
 import { mapPage } from './ui/map';
-import { briefPage, pausePage, resultPage, settingsPage, titlePage, versionsPage } from './ui/pages';
+import { boonPage, briefPage, pausePage, reignPage, resultPage, settingsPage, titlePage, versionsPage } from './ui/pages';
+import { endStory, nextStory, rankOf, storyPage, type Story } from './ui/story';
 import { keepFresh } from './update';
 import { Showroom } from './view/showroom';
 import { Stage, type HeroDress } from './view/stage';
+import { Throne } from './view/throne';
 import { dressOf } from './view/wardrobe';
 
-/** `hall` is the map and the armory, where no battle runs. */
-type State = 'menu' | 'hall' | 'play' | 'pause' | 'end';
+/** `hall` is the story, the map, and the armory, where no battle runs. In `boon` the battle waits for the choice of a gift. */
+type State = 'menu' | 'hall' | 'play' | 'pause' | 'boon' | 'end';
 const $ = (id: string) => document.getElementById(id)!;
 const ui = $('ui'), save = loadSave(), sound = new Sound();
 const dress = (): HeroDress => dressOf(save.worn, save.owned);
@@ -36,16 +39,16 @@ const hud = new Hud(controls, () => pause());
 ui.append(hud.el, h('div.turnme', null, svg('<rect x="14" y="4" width="20" height="36" rx="3" fill="none" stroke="#f2c14a" stroke-width="3"/><path d="M38 30a18 18 0 0 1-12 13l4-6m-4 6 7 1" fill="none" stroke="#fff" stroke-width="3"/>'), 'Turn your device to the side'));
 
 let state: State = 'menu', world: World, robot: Robot | null = null, page: HTMLElement | null = null, mission: Mission = MISSIONS[0]!;
-let room: Showroom | null = null, inShop = false;
+let room: Showroom | null = null, throne: Throne | null = null, inside: 'shop' | 'throne' | null = null;
 let fresh: { check(): void } | null = null;
-let stop = 0, slow = 0, hoof = 0, endT = 0, lesson = 0, lessonT = 0, demoT = 0, coins = 0;
+let stop = 0, slow = 0, hoof = 0, endT = 0, lesson = 0, lessonT = 0, demoT = 0, coins = 0, giftT = 0;
 
 function show(p: HTMLElement | null): void { page?.remove(); page = p; if (p) ui.append(p); }
 const click = (f: () => void) => () => { sound.wake(); sound.fx('click'); f(); };
 function keep(): void { storeSave(save); sound.sound = save.sound; sound.music = save.music; sound.volumes(); controls.sens = save.sens; stage.shakeOn = save.shake; }
 function setState(s: State): void {
-  state = s; inShop = false; controls.active = s === 'play'; controls.clear();
-  hud.el.classList.toggle('on', s === 'play' || s === 'pause' || (s === 'end' && !page));
+  state = s; inside = null; controls.active = s === 'play'; controls.clear();
+  hud.el.classList.toggle('on', s === 'play' || s === 'pause' || s === 'boon' || (s === 'end' && !page));
   if (s !== 'play') document.exitPointerLock?.();
 }
 
@@ -63,14 +66,23 @@ function menu(): void {
 }
 function title(): void { show(titlePage({ king: save.king, play: click(map), settings: click(() => settings(title)), versions: click(() => show(versionsPage(click(title)))) })); }
 function map(): void {
+  const q = nextStory(save);
+  if (q) { story(q); return; }
   setState('hall'); fresh?.check(); sound.setMood('camp');
-  show(mapPage({ won: save.stars, gold: save.gold, news: news(save).length > 0, pick: (m) => click(() => brief(m))(), armory: click(() => shop()), back: click(menu) }));
+  show(mapPage({ rank: rankOf(save), best: save.best[save.hard ? 'hard' : 'normal'], reign: save.king ? click(() => brief(forever(Math.floor(Math.random() * 4)))) : null, won: save.stars, gold: save.gold, news: news(save).length > 0, pick: (m) => click(() => brief(m))(), armory: click(() => shop()), back: click(menu) }));
+}
+function story(q: Story): void {
+  setState('hall'); sound.setMood('hall');
+  throne ??= new Throne(stage.renderer, dress()); throne.cast(q.age, dress());
+  const t = throne;
+  show(storyPage(q, { click: click(() => undefined), end: () => { endStory(q, save); keep(); map(); }, beat: (b) => { t.show(b); if (b.cheer) sound.fx('cheer'); if (b.crown && b.shot === 'crown') sound.fx('win'); } }));
+  inside = 'throne';
 }
 function shop(): void {
   setState('hall');
   room ??= new Showroom(stage.renderer, dress()); room.dress(dress());
   show(armoryPage(save, room, { back: click(map), keep, sound: (k) => { sound.wake(); sound.fx(k); } }));
-  inShop = true;
+  inside = 'shop';
 }
 function brief(m: Mission): void { show(briefPage(m, save.stars[m.id] ?? 0, { back: click(map), go: click(() => start(m)) })); }
 function settings(back: () => void): void { show(settingsPage(save, { change: keep, back: click(back), wipe: () => { Object.assign(save, freshSave()); keep(); sound.fx('no'); menu(); } })); }
@@ -79,16 +91,38 @@ function start(m: Mission): void {
   mission = m; robot = null;
   world = new World(m, { hero: heroStats(save.worn, save.owned), army: { ...save.army }, hard: save.hard, seed: Date.now() });
   stage.load(world, dress());
+  banked = { gold: 0, kills: 0, best: save.best[world.hard ? 'hard' : 'normal'] };
   show(null); hud.reset(); setState('play');
   sound.setMood('battle'); sound.fx('horn');
-  controls.order = 'follow'; lesson = 0; lessonT = 0; stop = slow = 0; endT = 0;
-  if (!save.stars[m.id]) for (const [touch, keys] of TIPS[m.id] ?? []) hud.tell(touch, keys);
+  controls.order = 'follow'; lesson = 0; lessonT = 0; stop = slow = 0; endT = giftT = 0;
+  if (m.type === 'endless' ? !save.best.normal && !save.best.hard : !save.stars[m.id]) for (const [touch, keys] of TIPS[m.id] ?? []) hud.tell(touch, keys);
 }
 /** After the last blow there is nothing to pause: the result comes at once, so nobody can lose the gold. */
 function pause(): void { if (state !== 'play') return; if (world.phase !== 'play') { finish(); return; } setState('pause'); sound.fx('click'); paused(); }
-function paused(): void { show(pausePage({ go: click(() => { show(null); setState('play'); }), again: click(() => start(mission)), settings: click(() => settings(paused)), quit: click(map) })); }
+function paused(): void { show(pausePage({ go: click(() => { show(null); setState('play'); }), again: click(() => { if (mission.type === 'endless') bank(); start(mission); }), settings: click(() => settings(paused)), quit: click(() => { if (mission.type === 'endless') reignOver(); else map(); }) })); }
 
+/** What `bank` stored of this reign before, and the record when it began. */
+let banked = { gold: 0, kills: 0, best: 0 };
+/** Keeps the gold and the record of a reign: after each wave, when the page hides, and at the end. It counts nothing twice. */
+function bank(): { waves: number; gift: number; best: number; record: boolean } {
+  const k = world.hard ? 'hard' : 'normal', waves = world.wave + (world.waveOn ? 0 : 1), gift = tribute(waves, world.hard), record = waves > banked.best, gold = world.gold + gift;
+  save.best[k] = Math.max(save.best[k], waves); save.gold += gold - banked.gold; save.kills += world.kills - banked.kills;
+  banked.gold = gold; banked.kills = world.kills;
+  keep();
+  return { waves, gift, best: save.best[k], record };
+}
+function reignOver(): void {
+  const { waves, gift, best, record } = bank();
+  show(reignPage(world, waves, gift, best, record, { next: click(map), armory: click(shop), again: click(() => start(forever(Math.floor(Math.random() * 4)))) }));
+  setState('end'); if (record && waves > 0) sound.fx('record');
+}
+/** Between two waves the player picks one of three gifts. */
+function gifts(): void {
+  setState('boon');
+  show(boonPage(world.offer!, world.wave + 1, world.taken, (id) => { world.take(id); sound.fx('click'); show(null); setState('play'); }));
+}
 function finish(): void {
+  if (mission.type === 'endless') { reignOver(); return; }
   const won = world.phase === 'won', reward = won ? rewardOf(mission, !!save.stars[mission.id], world.hard) : 0, before = news(save);
   save.gold += won ? world.gold + reward : Math.floor(world.gold / 2);
   save.kills += world.kills;
@@ -119,6 +153,7 @@ const TIPS: Record<string, [string, string?][]> = {
   sparta: [['Spartans hide behind big shields. Ride into them, or use your third blow.']],
   vikings: [['Ragnar is slow. Roll away when he jumps, and then hit him.']],
   persia: [['Fight on your horse. The shah is too fast for your feet.']],
+  forever: [['The golden eagle stands in your castle. When it falls, your reign ends.'], ['After each wave you choose a gift from Rome.']],
   dark: [['Keep your fury for Malachar. When it burns, nobody can hurt you.']],
 };
 function teach(dt: number): void {
@@ -135,6 +170,7 @@ function react(e: Ev): void {
   if (state === 'menu') return;
   hud.react(e, world);
   const far = clamp((dist(e.x, e.z, world.hero.x, world.hero.z) - 6) / 45, 0, 1);
+  if (e.k === 'waveclear' && mission.type === 'endless') bank();
   if (e.k === 'coin') coins++;
   if (!(e.k === 'hit' && e.s === 'n') && e.k !== 'roar') sound.fx(LOUD[e.k] ?? e.k, far, e.k === 'coin' ? coins : e.k === 'order' ? (e.s === 'charge' ? 1 : e.s === 'wall' ? 2 : 0) : e.n);
   if (e.k === 'roar') sound.fx('roar', e.n ? 0.55 : 0);
@@ -167,9 +203,10 @@ function frame(now: number): void {
     teach(real);
     if (world.mounted && world.hero.y < 0.05) { hoof += world.horse.speed * dt * 0.42; if (hoof > 1) { hoof = 0; sound.fx('hoof'); } }
     hud.update(world, stage, real);
+    if (world.offer && !page && (giftT += real) > 1.2) { giftT = 0; gifts(); }
     if (world.phase !== 'play' && (endT += real) > (world.phase === 'won' ? 3.4 : 2.2) && !page) finish();
   }
-  if (state === 'hall') { if (inShop) room!.render(real, 0.56); return; }
+  if (state === 'hall') { if (inside === 'shop') room!.render(real, 0.56); else if (inside === 'throne') throne!.render(real); return; }
   if (state === 'pause') return;
   stage.render(dt);
 }
@@ -182,13 +219,13 @@ function advance(dt: number, input: () => ReturnType<Robot['think']>): void {
 }
 
 for (const n of ['pointerdown', 'keydown'] as const) addEventListener(n, () => sound.wake(), { capture: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.pause(true); } else sound.pause(false); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mission.type === 'endless' && (state === 'play' || state === 'pause' || state === 'boon')) bank(); pause(); sound.pause(true); } else sound.pause(false); });
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 keep();
 menu();
 requestAnimationFrame((t) => { last = t; frame(t); $('loading').classList.add('off'); });
-if (import.meta.env.PROD && 'serviceWorker' in navigator) fresh = keepFresh('./sw.js', () => state !== 'menu' && !(state === 'hall' && !inShop));
+if (import.meta.env.MODE === 'production' && 'serviceWorker' in navigator) fresh = keepFresh('./sw.js', () => state !== 'menu' && !(state === 'hall' && !inside));
 
 /** The browser tests look at the game through this. */
 declare global { interface Window { game: { world: () => World; state: () => State; start: (id: string) => void; robot: (on: boolean) => void; win: () => void; save: typeof save } } }
-window.game = { world: () => world, state: () => state, start: (id) => start(MISSIONS.find((m) => m.id === id)!), robot: (on) => { robot = on ? new Robot() : null; }, win: () => { const r = new Robot(); while (world.phase === 'play' && world.t < 1500) { if (world.lives < 2) world.lives = 2; world.step(1 / 60, r.think(world, 1 / 60)); world.events.length = 0; } }, save };
+window.game = { world: () => world, state: () => state, start: (id) => start(id === 'forever' ? forever() : MISSIONS.find((m) => m.id === id)!), robot: (on) => { robot = on ? new Robot() : null; }, win: () => { const r = new Robot(); while (world.phase === 'play' && world.t < 1500) { if (world.offer) world.take(world.offer[0]!.id); if (world.lives < 2) world.lives = 2; world.step(1 / 60, r.think(world, 1 / 60)); world.events.length = 0; } }, save };

@@ -109,7 +109,7 @@ export class Stage {
     this.env?.dispose();
     this.env = this.makeEnv(a);
     this.scene.environment = this.env.texture; this.scene.environmentIntensity = a.stars ? 0.5 : 0.7;
-    this.castle = buildCastle(w, CASTLE[w.m.empire] ?? a.style, w.m.type !== 'raid', w.m.type === 'raid' ? FLAG[w.m.empire] : undefined);
+    this.castle = buildCastle(w, w.m.type === 'raid' ? CASTLE[w.m.empire] ?? a.style : 'rome', w.m.type !== 'raid', w.m.type === 'raid' ? FLAG[w.m.empire] : undefined);
     this.scene.add(this.castle.group);
     this.fx = new Effects();
     this.things = new THREE.Group();
@@ -139,7 +139,7 @@ export class Stage {
   private actor(u: Unit): Actor {
     let a = this.actors.get(u.id);
     if (a) return a;
-    const w = this.world!, e = w.m.empire, root = new THREE.Group();
+    const e = u.empire, root = new THREE.Group();
     a = { u, root, man: null, steed: null, elephant: null, engine: null, step: Math.random() * 6, px: u.x, pz: u.z, speed: 0, scale: 1 };
     const foe = u.side === 1;
     if (u.kind === 'elephant' || u.boss?.body === 'elephant') {
@@ -263,6 +263,7 @@ export class Stage {
       case 'bread': fx.spark(e.x, e.y, e.z, 12, 0x90ff90, 3); fx.wave(h.x, h.z, 2.2, 0x80ff90); break;
       case 'chest': fx.spark(e.x, 1, e.z, 40, 0xffd24a, 9); fx.flash(e.x, 1, e.z, 4, 0xffe090); break;
       case 'fury': kick(0.8); fx.boom(h.x, h.z, 5); fx.wave(h.x, h.z, 9, 0xffa020, 0.6); break;
+      case 'boon': kick(0.3); fx.wave(h.x, h.z, 8, 0xffd24a, 0.8); fx.spark(h.x, 1.2, h.z, 50, 0xffd24a, 9); fx.flash(h.x, 1.5, h.z, 3, 0xffe8a0); break;
       case 'order': fx.wave(h.x, h.z, 7, e.s === 'charge' ? 0xff6040 : e.s === 'wall' ? 0x60a0ff : 0x70e080, 0.6); break;
       case 'respawn': fx.wave(h.x, h.z, 6, 0x90d0ff, 0.7); fx.spark(h.x, 1, h.z, 30, 0xb0e0ff, 7); break;
       case 'bossin': kick(0.7); fx.puff(e.x, 0.3, e.z, 16, dust, 1.3, 5); break;

@@ -1,5 +1,5 @@
 /** All sounds are made here with the Web Audio API. There are no sound files. */
-type Mood = 'camp' | 'battle' | 'boss' | 'win' | 'off';
+type Mood = 'camp' | 'hall' | 'battle' | 'boss' | 'win' | 'off';
 const hz = (n: number): number => 440 * Math.pow(2, (n - 69) / 12);
 
 export class Sound {
@@ -95,13 +95,14 @@ export class Sound {
       case 'horn': this.horn(t); break;
       case 'equip': this.clang(t, 0.5, 820, 0.4); this.tone(220, t, 0.1, 0.3, 'triangle', 110); break;
       case 'buy': for (let i = 0; i < 5; i++) this.tone(1245 + i * 140, t + i * 0.05, 0.1, 0.13, 'square'); this.tone(2490, t + 0.27, 0.35, 0.14, 'square'); break;
+      case 'boon': [659, 784, 988, 1318, 1568].forEach((f, i) => this.tone(f, t + i * 0.06, 0.45, 0.16, 'triangle', f, this.sfx, 0.004, true)); this.brass(64, t, 0.6, 0.16, this.sfx); break;
+      case 'record': [72, 76, 79, 84].forEach((q, i) => { this.brass(q, t + i * 0.14, i === 3 ? 1.1 : 0.16, 0.24, this.sfx); }); this.fx('cheer'); break;
       case 'zap': this.hiss(t, 0.18, 0.5 * v, 'bandpass', 5200, 1400, 3); this.tone(1800, t, 0.16, 0.2 * v, 'sawtooth', 160); break;
       case 'bossin': this.brass(45, t, 1.3, 0.34, this.sfx); this.brass(46, t + 0.02, 1.3, 0.22, this.sfx); this.brass(39, t + 0.65, 1.5, 0.36, this.sfx); this.drum(t, 1, 80, this.sfx); this.drum(t + 0.65, 1, 70, this.sfx); break;
       case 'roar': this.tone(130, t, 0.8, 0.45 * v, 'sawtooth', 58); this.tone(97, t, 0.8, 0.4 * v, 'square', 46); this.hiss(t, 0.7, 0.45 * v, 'bandpass', 700, 220, 1.5, this.sfx, 0.08); break;
       case 'cheer': for (let i = 0; i < 5; i++) this.hiss(t + i * 0.07, 1.6, 0.12, 'bandpass', 600 + i * 330, 800 + i * 300, 3, this.sfx, 0.3); break;
       case 'down': this.tone(220, t, 0.9, 0.4, 'sawtooth', 50); this.drum(t + 0.2, 0.9, 70, this.sfx); break;
       case 'click': this.tone(620, t, 0.05, 0.18, 'triangle', 880); this.hiss(t, 0.02, 0.12, 'highpass', 3000); break;
-      case 'buy': this.clang(t, 0.4, 1100, 0.5); [784, 988, 1318].forEach((f, i) => this.tone(f, t + 0.06 + i * 0.07, 0.3, 0.17, 'triangle', f, this.sfx, 0.003, true)); break;
       case 'no': this.tone(170, t, 0.14, 0.24, 'square', 130); this.tone(130, t + 0.13, 0.2, 0.24, 'square', 100); break;
       case 'win': ([[67, 0, 0.22], [67, 0.22, 0.16], [67, 0.38, 0.16], [72, 0.55, 0.5], [71, 1.05, 0.2], [72, 1.25, 0.2], [74, 1.45, 0.24], [76, 1.7, 1.4]] as const).forEach(([m, at, l]) => { this.brass(m, t + at, l, 0.26, this.sfx); this.brass(m - 12, t + at, l, 0.2, this.sfx); if (l > 0.4) this.brass(m - 5, t + at, l, 0.16, this.sfx); this.drum(t + at, 0.5, 90, this.sfx); }); this.fx('cheer'); break;
       case 'lose': ([[62, 0, 0.5], [60, 0.5, 0.5], [57, 1, 0.5], [50, 1.5, 1.6]] as const).forEach(([m, at, l]) => this.brass(m, t + at, l, 0.22, this.sfx)); break;
@@ -115,13 +116,20 @@ export class Sound {
   /** Plays the music a little ahead of time: drums, a deep horn, and a tune in an old scale. */
   private play(): void {
     const c = this.c; if (!c || c.state !== 'running' || this.mood === 'off' || this.mood === 'win' || this.music <= 0) return;
-    const bpm = { camp: 84, battle: 116, boss: 132 }[this.mood as 'camp' | 'battle' | 'boss'], s = 60 / bpm / 4;
+    const bpm = { camp: 84, hall: 66, battle: 116, boss: 132 }[this.mood as 'camp' | 'hall' | 'battle' | 'boss'], s = 60 / bpm / 4;
     if (this.next < c.currentTime) this.next = c.currentTime + 0.05;
     while (this.next < c.currentTime + 0.2) { this.beat(this.step++, this.next, s); this.next += s; }
   }
   private pluck(n: number, t: number, v: number): void { this.tone(hz(n), t, 1.1, v, 'triangle', hz(n), this.mus, 0.003, true); this.tone(hz(n) * 2, t, 0.5, v * 0.35, 'sine', hz(n) * 2, this.mus, 0.002); this.tone(hz(n) * 3.01, t, 0.2, v * 0.16, 'sine', hz(n) * 3, this.mus, 0.001); }
   private beat(i: number, t: number, s: number): void {
     const bar = Math.floor(i / 16), b = i % 16, D = this.mus;
+    if (this.mood === 'hall') {
+      // Slow horns for the throne room.
+      const chords = [[50, 57, 62, 65], [46, 53, 62, 65], [48, 55, 60, 64], [45, 52, 61, 64]], q = chords[bar % 4]!, tune = ['F...E.D.', 'D...F.G.', 'G...E.C.', 'A.......'][bar % 4]!, notes: Record<string, number> = { C: 72, D: 74, E: 76, F: 77, G: 79, A: 73 };
+      if (b === 0) { for (const n of q) this.brass(n, t, s * 15.5, 0.05, D); this.drum(t, 0.3, 62, D); }
+      if (b % 2 === 0) { const n = notes[tune[b / 2]!]; if (n && bar % 8 > 1) this.pluck(n, t, 0.17); this.pluck(q[(b / 2) % 4]!, t, 0.1); }
+      return;
+    }
     if (this.mood === 'camp') {
       const roots = [50, 50, 48, 45, 50, 53, 48, 50], tune = ['5.4.2.0.2.4.5.7.', '9.7.5.4.5...0...', '4.2.0.2.4.7.4.2.', '0...-.2.4.5.4...', '5.7.9.C.9.7.5.4.', '9.C.E.C.9.7.9...', '7.5.4.2.4.5.4.2.', '0.......5.......'];
       const scale: Record<string, number> = { '0': 0, '2': 2, '4': 3, '5': 5, '7': 7, '9': 9, C: 12, E: 14 }, r = roots[bar % 8]!, k = tune[bar % 8]![b]!;

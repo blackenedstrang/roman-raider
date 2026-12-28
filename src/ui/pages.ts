@@ -1,8 +1,9 @@
 import type { Save } from '../core/save';
+import { BOSS_EVERY, type Boon, type BoonId } from '../sim/forever';
 import type { Mission } from '../sim/types';
 import type { World } from '../sim/world';
 import { h } from './dom';
-import { icon } from './icons';
+import { icon, type Icon } from './icons';
 
 declare const __VERSION__: string;
 declare const __OLD_VERSIONS__: { version: string; date: string; title: string }[];
@@ -17,7 +18,7 @@ export function titlePage(o: { play: Go; settings: Go; versions: Go; king: boole
     button('Play', o.play, 'go'), h('div.btns', null, button('Settings', o.settings, 'btn2.quiet')), h('button.ver', { type: 'button', onclick: o.versions }, `Version ${__VERSION__}`)));
 }
 export function briefPage(m: Mission, had: number, o: { go: Go; back: Go }): HTMLElement {
-  return sheet(h('h2', null, m.name), h('p', null, `“${m.words}”`), had ? stars(had) : null, aims(m), h('div.btns.center', null, button('Back', o.back, 'btn2.quiet'), button(m.type === 'raid' ? 'Attack!' : 'To the walls!', o.go, 'go')));
+  return sheet(h('h2', null, m.name), h('p', null, `“${m.words}”`), had ? stars(had) : null, m.type === 'endless' ? null : aims(m), h('div.btns.center', null, button('Back', o.back, 'btn2.quiet'), button(m.type === 'raid' ? 'Attack!' : 'To the walls!', o.go, 'go')));
 }
 const aims = (m: Mission, w?: World) => { const full = w ? w.stars() >= 2 && w.lives >= (w.hard ? 2 : 3) : true, third = w ? (m.type === 'raid' ? w.chests.every((c) => c.open) : !w.gateFell) : true, won = w ? w.phase === 'won' : true; const li = (ok: boolean, t: string) => h(ok ? 'li' : 'li.off', null, icon(ok ? 'star' : 'nostar'), t); return h('ul.goals', null, li(won, m.type === 'raid' ? 'Raise your flag in the castle' : 'Protect the king'), li(full, 'Do not fall once'), li(third, m.type === 'raid' ? `Find all ${m.chests.length} treasure chests` : 'Do not let them break the gate')); };
 export function pausePage(o: { go: Go; again: Go; settings: Go; quit: Go }): HTMLElement { return sheet(h('h2', null, 'Pause'), h('div.btns.center', null, button('Go on', o.go, 'go')), h('div.btns.center', null, button('Start again', o.again, 'btn2.quiet'), button('Settings', o.settings, 'btn2.quiet'), button('Leave the battle', o.quit, 'btn2.quiet'))); }
@@ -27,6 +28,18 @@ export function resultPage(w: World, reward: number, things: string[], o: { next
     h('div.facts', null, 'Enemies beaten', h('b', null, String(w.kills)), 'Time', h('b', null, time), 'Gold found', h('b', null, String(won ? w.gold : Math.floor(w.gold / 2))), ...(won ? ['Reward of the king', h('b', null, String(reward))] : []), h('span.sum', null, 'Your gold'), h('b.sum', null, `+${won ? w.gold + reward : Math.floor(w.gold / 2)}`)),
     things.length ? h('p.unlock', null, `New in the armory: ${things.join(', ')}`) : null,
     h('div.btns.center', null, button(won ? 'Play again' : 'Try again', o.again, 'btn2.quiet'), button('Armory', o.armory, 'btn2.quiet'), button('Go on', o.next, 'go')));
+}
+const GIFT: Record<BoonId, Icon> = { legion: 'wall', archers: 'bow', riders: 'horse', drill: 'star', blade: 'sword', heart: 'heart', shield: 'shield', gate: 'castle', spears: 'pilum', fury: 'fury', hooves: 'saddle', life: 'helmet', eagle: 'eagle' };
+export function boonPage(list: Boon[], waves: number, taken: Partial<Record<BoonId, number>>, pick: (id: BoonId) => void): HTMLElement {
+  const left = BOSS_EVERY - (waves % BOSS_EVERY);
+  return h('div.page.veil.boons', null, h('div.gifts', null, h('h2', null, `Wave ${waves} beaten!`), h('p', null, left === 1 ? 'A chief leads the next wave. Choose a gift from Rome.' : 'Choose a gift from Rome.'),
+    h('div.cards', null, ...list.map((b, i) => h('button.card', { type: 'button', style: `animation-delay:${0.1 + i * 0.1}s`, onclick: () => pick(b.id) }, h('i', null, icon(GIFT[b.id])), h('b', null, b.name), h('span', null, b.text), taken[b.id] ? h('em', null, `You have ${taken[b.id]}`) : null)))));
+}
+/** The end of a reign in the endless battle. */
+export function reignPage(w: World, waves: number, gift: number, best: number, record: boolean, o: { next: Go; again: Go; armory: Go }): HTMLElement {
+  return sheet(h('h2', null, w.phase !== 'lost' ? 'Your reign is over' : w.king!.hp <= 0 ? 'The eagle has fallen' : 'The king has fallen'), h('div.waves', null, h('b', null, String(waves)), waves === 1 ? 'wave beaten' : 'waves beaten'), record && waves > 0 ? h('p.unlock', null, 'New record!') : h('p', null, `Your record is ${best}. Stand up and defend your kingdom again!`),
+    h('div.facts', null, 'Enemies beaten', h('b', null, String(w.kills)), 'Time', h('b', null, `${Math.floor(w.t / 60)}:${String(Math.floor(w.t % 60)).padStart(2, '0')}`), 'Gold found', h('b', null, String(w.gold)), 'Gift of Rome', h('b', null, String(gift)), h('span.sum', null, 'Your gold'), h('b.sum', null, `+${w.gold + gift}`)),
+    h('div.btns.center', null, button('Armory', o.armory, 'btn2.quiet'), button('Map', o.next, 'btn2.quiet'), button('Defend again', o.again, 'go')));
 }
 export function settingsPage(s: Save, o: { change: Go; back: Go; wipe: Go }): HTMLElement {
   const range = (k: 'sound' | 'music' | 'sens', lo: number, hi: number, name: string) => { const e = h<'input'>('input', { type: 'range', min: lo, max: hi, step: 0.05, 'aria-label': name }); e.value = String(s[k]); e.addEventListener('input', () => { s[k] = Number(e.value); o.change(); }); return e; };
