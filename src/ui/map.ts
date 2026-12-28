@@ -6,7 +6,7 @@ import { stars } from './pages';
 
 type Go = () => void;
 /** The places on the map, in a picture of 1000 x 560. */
-const AT: Record<string, [number, number]> = { bandits: [372, 176], gauls: [214, 196], night: [382, 262], carthage: [372, 428], egypt: [742, 478], siege: [500, 312], sparta: [592, 352], vikings: [420, 66], persia: [900, 318], dark: [742, 128] };
+const AT: Record<string, [number, number]> = { bandits: [366, 150], gauls: [214, 196], night: [382, 262], carthage: [372, 428], egypt: [742, 478], siege: [500, 312], sparta: [592, 352], vikings: [420, 66], persia: [900, 318], dark: [742, 128] };
 const tree = (x: number, y: number) => `<path d="M${x} ${y}l-7 14h14zM${x} ${y + 7}l-9 15h18z" fill="#6f8a4a" stroke="#4a5a2c" stroke-width="1"/>`;
 const hill = (x: number, y: number, s = 1, snow = false) => `<path d="M${x - 20 * s} ${y + 18 * s}L${x} ${y - 14 * s}L${x + 20 * s} ${y + 18 * s}z" fill="#b0895a" stroke="#6a4a28" stroke-width="1.500"/><path d="M${x} ${y - 14 * s}l${7 * s} ${11 * s}-${4 * s} ${2 * s}-${3 * s}-${4 * s}-${4 * s} ${5 * s}-${3 * s}-${4 * s}z" fill="${snow ? '#fff' : '#e8d4a8'}"/>`;
 const wave = (x: number, y: number) => `<path d="M${x} ${y}q6-6 12 0t12 0t12 0" fill="none" stroke="#5a93a0" stroke-width="2" opacity=".7"/>`;
