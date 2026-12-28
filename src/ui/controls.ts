@@ -29,7 +29,8 @@ export class Controls {
     addEventListener('keyup', (e) => this.key(e, false));
     addEventListener('blur', () => this.clear());
     document.addEventListener('mousemove', (e) => { if (document.pointerLockElement === pad) this.turn(e.movementX, e.movementY, 0.0026); });
-    document.addEventListener('mousedown', (e) => { if (document.pointerLockElement === pad) this.mouse(e.button, true); });
+    // The mouse has its own events: a pointer event comes only for the first button that goes down.
+    pad.addEventListener('mousedown', (e) => { e.preventDefault(); if (this.active) this.mouse(e.button, true); });
     document.addEventListener('mouseup', (e) => this.mouse(e.button, false));
     let had = false;
     document.addEventListener('pointerlockchange', () => { const on = document.pointerLockElement === pad; if (had && !on && this.active) this.onPause(); had = on; });
@@ -40,12 +41,12 @@ export class Controls {
 
   private start(e: PointerEvent): void {
     if (!this.active) return;
-    e.preventDefault();
     if (e.pointerType === 'mouse') {
       this.setTouch(false);
-      if (document.pointerLockElement !== this.pad) { try { const p = this.pad.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => undefined); } catch { /* The browser does not permit it. Then a drag turns the camera. */ } this.lookId = e.pointerId; this.lx = e.clientX; this.ly = e.clientY; this.mouse(e.button, true); }
+      if (document.pointerLockElement !== this.pad) { try { const p = this.pad.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => undefined); } catch { /* The browser does not permit it. Then a drag turns the camera. */ } this.lookId = e.pointerId; this.lx = e.clientX; this.ly = e.clientY; }
       return;
     }
+    e.preventDefault();
     this.setTouch(true);
     this.pad.setPointerCapture?.(e.pointerId);
     if (e.clientX < innerWidth * 0.42 && this.stickId < 0) { this.stickId = e.pointerId; Object.assign(this.stick, { on: true, bx: e.clientX, by: e.clientY, x: 0, y: 0 }); }

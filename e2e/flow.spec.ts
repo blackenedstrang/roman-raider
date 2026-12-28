@@ -62,3 +62,37 @@ test('the game starts without the internet after the first visit', async ({ page
   await expect(page.locator('.logo')).toBeVisible({ timeout: 60_000 });
   await context.setOffline(false);
 });
+
+test('a mouse swings, blocks, and lets go', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => window.game.start('bandits'));
+  const hero = () => page.evaluate(() => ({ act: window.game.world().hero.act, blocking: window.game.world().hero.blocking }));
+  await page.mouse.move(400, 200);
+  await page.mouse.down();
+  await expect.poll(async () => (await hero()).act, { intervals: [20] }).toBe('windup');
+  await page.mouse.up();
+  await expect.poll(async () => (await hero()).act).toBe('idle');
+  const t = await page.evaluate(() => window.game.world().t);
+  await expect.poll(() => page.evaluate(() => window.game.world().t)).toBeGreaterThan(t + 1);
+  expect((await hero()).act).toBe('idle');
+  await page.mouse.down({ button: 'right' });
+  await expect.poll(async () => (await hero()).blocking).toBe(true);
+  await page.mouse.up({ button: 'right' });
+  await expect.poll(async () => (await hero()).blocking).toBe(false);
+});
+
+test('a device that turns upright stops the battle', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => window.game.start('bandits'));
+  await page.setViewportSize({ width: 500, height: 800 });
+  await expect(page.locator('.sheet h2')).toHaveText('Pause');
+});
+
+test('nobody loses a victory with the pause button', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => window.game.start('bandits'));
+  await page.evaluate(() => { const w = window.game.world() as unknown as { finish(p: string): void }; w.finish('won'); });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.sheet h2')).toHaveText('Victory!');
+  expect(await page.evaluate(() => window.game.save.gold)).toBeGreaterThan(100);
+});

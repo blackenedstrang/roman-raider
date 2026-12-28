@@ -27,7 +27,7 @@ export class Stage {
   private scene = new THREE.Scene();
   private sun = new THREE.DirectionalLight();
   private hemi = new THREE.HemisphereLight();
-  private env: THREE.Texture | null = null;
+  private env: THREE.WebGLRenderTarget | null = null;
   private world: World | null = null;
   private air: Air = AIR.forest;
   private actors = new Map<number, Actor>();
@@ -95,7 +95,7 @@ export class Stage {
     this.dress = dress; this.kingAge = kingAge;
     for (const a of this.actors.values()) { a.man?.dispose(); a.steed?.dispose(); a.elephant?.dispose(); }
     this.actors.clear(); this.freeHorse?.dispose();
-    this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !Object.values(this.loot).includes(m as never) && !Object.values(this.shots).includes(m as never) && m !== this.bars && m !== this.beacon) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((q) => { const map = (q as THREE.MeshStandardMaterial).map; if (map && map.image && (map.image as HTMLCanvasElement).width > 900) map.dispose(); q.dispose(); }); } });
+    this.scene.traverse((o) => { const m = o as THREE.Mesh; if ((m.isMesh || (o as THREE.Points).isPoints) && !Object.values(this.loot).includes(m as never) && !Object.values(this.shots).includes(m as never) && m !== this.bars && m !== this.beacon) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((q) => { const map = (q as THREE.MeshStandardMaterial).map; if (map && map.image && (map.image as HTMLCanvasElement).width > 900) map.dispose(); q.dispose(); }); } });
     this.world = w;
     const a = (this.air = AIR[w.m.theme]);
     this.scene = new THREE.Scene();
@@ -107,7 +107,7 @@ export class Stage {
     this.scene.add(this.scenery.group);
     this.env?.dispose();
     this.env = this.makeEnv(a);
-    this.scene.environment = this.env; this.scene.environmentIntensity = a.stars ? 0.5 : 0.7;
+    this.scene.environment = this.env.texture; this.scene.environmentIntensity = a.stars ? 0.5 : 0.7;
     this.castle = buildCastle(w, a.style, w.m.type !== 'raid');
     this.scene.add(this.castle.group);
     this.fx = new Effects();
@@ -124,13 +124,14 @@ export class Stage {
   }
 
   /** The sky as a light source, so that armor shines. */
-  private makeEnv(a: Air): THREE.Texture {
+  private makeEnv(a: Air): THREE.WebGLRenderTarget {
     const s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 24, 16), p = g.attributes.position!, c = new Float32Array(p.count * 3), top = new THREE.Color(a.top), low = new THREE.Color(a.low), soil = new THREE.Color(a.soil), q = new THREE.Color();
     for (let i = 0; i < p.count; i++) { const y = p.getY(i) / 10; if (y > 0) q.copy(low).lerp(top, Math.pow(y, 0.6)); else q.copy(soil).multiplyScalar(0.6); c.set([q.r, q.g, q.b], i * 3); }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.5, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(a.sun).multiplyScalar(14) })); lamp.position.set(...a.sunAt).normalize().multiplyScalar(8); s.add(lamp);
-    const m = new THREE.PMREMGenerator(this.renderer), t = m.fromScene(s, 0.02).texture; m.dispose();
+    const m = new THREE.PMREMGenerator(this.renderer), t = m.fromScene(s, 0.02); m.dispose();
+    s.traverse((o) => { const q = o as THREE.Mesh; if (q.isMesh) { q.geometry.dispose(); (q.material as THREE.Material).dispose(); } });
     return t;
   }
 

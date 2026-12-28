@@ -27,6 +27,8 @@ const dress = (): HeroDress => ({ look: look({ capeKind: 'plain', helmet: 'centu
 const stage = new Stage($('game'), dress(), new URLSearchParams(location.search).has('low') ? 0 : 1);
 const controls = new Controls($('pad'));
 controls.onPause = () => pause();
+// The sign "Turn your device" (style.css) hides the battle, so the battle waits.
+matchMedia('(orientation: portrait) and (max-width: 900px)').addEventListener('change', (e) => { if (e.matches) pause(); });
 const hud = new Hud(controls, () => pause());
 ui.append(hud.el, h('div.turnme', null, svg('<rect x="14" y="4" width="20" height="36" rx="3" fill="none" stroke="#f2c14a" stroke-width="3"/><path d="M38 30a18 18 0 0 1-12 13l4-6m-4 6 7 1" fill="none" stroke="#fff" stroke-width="3"/>'), 'Turn your device to the side'));
 
@@ -66,7 +68,8 @@ function start(m: Mission): void {
   sound.setMood('battle'); sound.fx('horn');
   controls.order = 'follow'; lesson = 0; lessonT = 0; stop = slow = 0; endT = 0;
 }
-function pause(): void { if (state !== 'play') return; setState('pause'); sound.fx('click'); paused(); }
+/** After the last blow there is nothing to pause: the result comes at once, so nobody can lose the gold. */
+function pause(): void { if (state !== 'play') return; if (world.phase !== 'play') { finish(); return; } setState('pause'); sound.fx('click'); paused(); }
 function paused(): void { show(pausePage({ go: click(() => { show(null); setState('play'); }), again: click(() => start(mission)), settings: click(() => settings(paused)), quit: click(menu) })); }
 
 function finish(): void {

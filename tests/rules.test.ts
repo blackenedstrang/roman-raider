@@ -54,3 +54,26 @@ describe('the world', () => {
   it('blows up fire pots near enemies', () => { const w = alone(), p = w.pots[0]!, u = w.spawn('sword', 1, p.x + 2, p.z); w.burst(p); expect(u.hp).toBeLessThanOrEqual(0); });
   it('plays the same with the same seed', () => { const go = () => { const w = new World(missionById('bandits'), { hero: baseStats(), army: baseArmy(), seed: 4 }); run(w, 12, { my: 1, attack: true }); return [w.hero.x, w.hero.z, w.kills, w.units.length]; }; expect(go()).toEqual(go()); });
 });
+
+describe('walls and closed gates', () => {
+  const ride = (w: World, x: number, z: number, yaw: number) => { w.mounted = true; w.horse.state = 'ridden'; w.hero.r = 0.8; Object.assign(w.hero, { x, z, yaw }); };
+  it('keeps the hero outside when he gets off the horse at the closed gate', () => {
+    for (const yaw of [-Math.PI / 2, 0, Math.PI / 2, Math.PI]) { const w = alone(); ride(w, 0, -1.4, yaw); w.dismount(); run(w, 0.2); expect(w.hero.z).toBeLessThan(-0.6); expect(w.mounted).toBe(false); }
+  });
+  it('does not bring the horse through the closed gate', () => {
+    const w = alone(); Object.assign(w.hero, { x: 0, z: -1.1, yaw: Math.PI }); Object.assign(w.horse, { x: 0, z: 4, state: 'free' });
+    w.gates[0]!.hp = 1; once(w, { use: true }); w.horse.stuck = 9; once(w, {}); expect(w.horse.state).toBe('free'); expect(w.horse.z).toBeLessThan(-0.6);
+  });
+  it('does not let the hero get on a horse behind the closed gate', () => { const w = alone(); Object.assign(w.hero, { x: 0, z: -1.1 }); Object.assign(w.horse, { x: 0, z: 1.4, state: 'free' }); expect(w.useHint()).toBe('whistle'); });
+  it('stops a close blow at the closed gate, but not at the broken one', () => {
+    for (const broken of [false, true]) { const w = alone(); w.hero.z = -1.1; const u = w.spawn('sword', 1, 0, 1.1); u.cool = 99; if (broken) w.gates[0]!.hp = 0; const hp = u.hp; once(w, { attack: true }); run(w, 0.4); expect(u.hp < hp).toBe(broken); }
+  });
+});
+describe('a perfect block in a real fight', () => {
+  it('stuns the soldier for longer than a normal blow', () => {
+    const w = alone(), u = dummy(w); u.yaw = Math.PI; u.cool = 0;
+    for (let i = 0; i < 300 && u.act !== 'windup'; i++) once(w, {});
+    while (u.act === 'windup') once(w, { shield: u.dur - u.at < 0.12 });
+    expect(u.act).toBe('stagger'); run(w, 1); expect(u.act).toBe('stagger');
+  });
+});

@@ -241,7 +241,7 @@ export class World {
     if (this.at) return 'leave';
     if (this.mounted) return 'dismount';
     if (this.ballistas.some((b) => dist(b.x, b.z, this.hero.x, this.hero.z) < 3.2)) return 'ballista';
-    return dist(this.horse.x, this.horse.z, this.hero.x, this.hero.z) < 3.4 ? 'mount' : 'whistle';
+    return dist(this.horse.x, this.horse.z, this.hero.x, this.hero.z) < 3.4 && !this.walled(this.horse, this.hero) ? 'mount' : 'whistle';
   }
 
   // ---------------------------------------------------------------- one step
@@ -429,7 +429,7 @@ export class World {
     for (const u of this.units) {
       if (u.side === 0 || u.post || !this.alive(u)) continue;
       const dx = u.x - h.x, dz = u.z - h.z, d = Math.hypot(dx, dz);
-      if (d - u.r > reach) continue;
+      if (d - u.r > reach || this.walled(h, u)) continue;
       if (d > 0.8 + u.r && (dx * Math.sin(h.yaw) + dz * Math.cos(h.yaw)) / d < cos) continue;
       any = true;
       this.hurt(u, dmg, h.x, h.z, { heavy: heavy || fury || speed > 9, knock: heavy ? 9 : 3.5, by: h });
@@ -537,8 +537,20 @@ export class World {
     this.mounted = false;
     Object.assign(this.horse, { x: h.x, z: h.z, yaw: h.yaw, speed: 0, state: 'free', y: 0, vy: 0 });
     h.y = 0; h.vy = 0; h.r = UNITS.hero.r; h.vx = h.vz = 0;
-    h.x += Math.cos(h.yaw) * 1.5; h.z -= Math.sin(h.yaw) * 1.5;
+    Object.assign(h, this.beside(h.r, 1.5, [Math.PI / 2, -Math.PI / 2, Math.PI, 0]));
     this.ev('dismount');
+  }
+
+  /** A free place next to the hero, on the same side of walls and closed gates. */
+  private beside(r: number, gap: number, angles: number[]): { x: number; z: number } {
+    const h = this.hero;
+    for (const a of angles) {
+      const q = { x: h.x + Math.sin(h.yaw + a) * gap, z: h.z + Math.cos(h.yaw + a) * gap, r, y: 0 };
+      if (this.walled(h, q)) continue;
+      this.pushOut(q, 0);
+      if (!this.walled(h, q)) return { x: q.x, z: q.z };
+    }
+    return { x: h.x, z: h.z };
   }
 
   private onBallista(i: Input): void {
@@ -594,7 +606,7 @@ export class World {
     const o = this.horse, h = this.hero;
     if (o.state !== 'coming') return;
     const d = dist(o.x, o.z, h.x, h.z);
-    if (d < 2.6) { o.state = 'free'; o.speed = 0; return; }
+    if (d < 2.6 && !this.walled(o, h)) { o.state = 'free'; o.speed = 0; return; }
     const w = this.way(o.x, o.z, h.x, h.z, 0);
     o.speed = Math.min(d < 7 ? 8 : 17, o.speed + 24 * dt);
     o.yaw = turnTo(o.yaw, Math.atan2(w.x - o.x, w.z - o.z), 7 * dt);
@@ -604,9 +616,7 @@ export class World {
     o.x = p.x; o.z = p.z;
     if (o.stuck > 1.2) {
       // The horse found no way. It comes out from behind the hero.
-      const q = { x: h.x - Math.sin(h.yaw) * 2.2, z: h.z - Math.cos(h.yaw) * 2.2, r: 0.8, y: 0 };
-      this.pushOut(q, 0);
-      Object.assign(o, { x: q.x, z: q.z, state: 'free', speed: 0, stuck: 0 });
+      Object.assign(o, this.beside(0.8, 2.2, [Math.PI, Math.PI / 2, -Math.PI / 2, 0]), { state: 'free', speed: 0, stuck: 0 });
     }
   }
 
@@ -789,7 +799,8 @@ export class World {
     if (u.act === 'windup') {
       u.vx = u.vz = 0;
       if (target) u.yaw = turnTo(u.yaw, Math.atan2(target.x - u.x, target.z - u.z), 4 * dt);
-      if (u.at >= u.dur) { this.release(u, target); this.set(u, 'recover', RANGED.has(u.kind) ? 0.3 : 0.45); u.cool = base.cool * this.rng.range(0.8, 1.25); }
+      // A perfect block changes 'recover' to 'stagger', so the blow comes last.
+      if (u.at >= u.dur) { this.set(u, 'recover', RANGED.has(u.kind) ? 0.3 : 0.45); u.cool = base.cool * this.rng.range(0.8, 1.25); this.release(u, target); }
       return;
     }
     if (u.act === 'recover') { u.vx = u.vz = 0; if (u.at < u.dur) return; this.set(u, 'idle'); }
@@ -807,7 +818,7 @@ export class World {
           if (u.post) return;
           if (edge < 6 && u.side === 1) { gx = u.x * 2 - target.x; gz = u.z * 2 - target.z; } else go = false;
         } else { gx = target.x; gz = target.z; }
-      } else if (edge < u.reach) {
+      } else if (edge < u.reach && !this.walled(u, target)) {
         this.face(u, target.x, target.z, dt);
         const turnFree = target !== this.hero || this.attackers < (this.hard ? 4 : 3);
         if (u.cool <= 0 && turnFree) {
@@ -932,7 +943,7 @@ export class World {
     if (target) {
       if (u.kind === 'brute' || u.kind === 'elephant') return; // The danger circle does the damage.
       const d = dist(u.x, u.z, target.x, target.z) - target.r - u.r;
-      if (d < u.reach + 0.5 && Math.cos(turn(u.yaw, Math.atan2(target.x - u.x, target.z - u.z))) > 0.3) this.hurt(target, u.dmg, u.x, u.z, { heavy: false, knock: u.side === 0 ? 2 : 3, by: u });
+      if (d < u.reach + 0.5 && !this.walled(u, target) && Math.cos(turn(u.yaw, Math.atan2(target.x - u.x, target.z - u.z))) > 0.3) this.hurt(target, u.dmg, u.x, u.z, { heavy: false, knock: u.side === 0 ? 2 : 3, by: u });
       return;
     }
     for (const g of this.gates) if (g.side !== u.side && g.hp > 0 && Math.abs(u.z - g.z) < 3 + u.r + (u.kind === 'elephant' ? 3 : 0)) { this.hitGate(g, u.dmg * (u.side === 0 ? 0.45 : 0.55)); return; }
@@ -949,7 +960,7 @@ export class World {
     if (target) {
       const w = this.way(u.x, u.z, target.x, target.z, u.side);
       this.walk(u, w.x, w.z, u.speed, dt);
-      if (dist(u.x, u.z, target.x, target.z) - target.r - u.r < u.reach - 0.8 && u.cool <= 0) {
+      if (dist(u.x, u.z, target.x, target.z) - target.r - u.r < u.reach - 0.8 && u.cool <= 0 && !this.walled(u, target)) {
         this.hurt(target, u.dmg, u.x, u.z, { heavy: false, knock: 5, by: u });
         this.ev('swing', u.x, u.z, 2, 0);
         u.cool = UNITS[u.kind].cool;
@@ -1040,15 +1051,15 @@ export class World {
     if (u.act === 'windup') {
       u.vx = u.vz = 0;
       if (u.at >= u.dur) {
+        this.set(u, 'recover', 0.5 * pace);
+        u.cool = Math.max(u.cool, 0.5);
         for (const v of [...this.units]) {
           if (v.side === 1 || !this.alive(v)) continue;
           const q = dist(u.x, u.z, v.x, v.z) - v.r - u.r;
-          if (q < u.reach && Math.cos(turn(u.yaw, Math.atan2(v.x - u.x, v.z - u.z))) > 0.2) this.hurt(v, u.dmg, u.x, u.z, { heavy: false, knock: 7, by: u });
+          if (q < u.reach && !this.walled(u, v) && Math.cos(turn(u.yaw, Math.atan2(v.x - u.x, v.z - u.z))) > 0.2) this.hurt(v, u.dmg, u.x, u.z, { heavy: false, knock: 7, by: u });
         }
         if (!this.alive(target)) for (const g of this.gates) if (g.side === 0 && g.hp > 0 && Math.abs(u.z - g.z) < 4 + u.r) this.hitGate(g, u.dmg * 1.4);
         this.ev('swing', u.x, u.z, 1.6, 3);
-        this.set(u, 'recover', 0.5 * pace);
-        u.cool = Math.max(u.cool, 0.5);
       }
       return;
     }
@@ -1061,7 +1072,7 @@ export class World {
     }
     const gap = dist(u.x, u.z, target.x, target.z) - target.r - u.r;
     if (u.cool <= 0) { this.startMove(u, target, gap, pace); return; }
-    if (gap < u.reach * 0.75) {
+    if (gap < u.reach * 0.75 && !this.walled(u, target)) {
       this.face(u, target.x, target.z, dt);
       if (this.rng.chance(dt * 1.6)) this.set(u, 'windup', 0.55 * (this.hard ? 0.85 : 1)); else this.halt(u, dt);
       return;
@@ -1282,6 +1293,21 @@ export class World {
     const B = this.bound;
     if (p.x < -B.x || p.x > B.x || p.z < B.z0 || p.z > B.z1) { p.x = clamp(p.x, -B.x, B.x); p.z = clamp(p.z, B.z0, B.z1); hit = true; }
     return hit;
+  }
+
+  /** Is there a wall or a closed gate between two bodies? A body in the doorway of a gate is on both sides. */
+  walled(a: { x: number; z: number }, b: { x: number; z: number }): boolean {
+    const inside = (p: { x: number; z: number }, q: Box) => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1;
+    const cut = (q: Box) => {
+      let t0 = 0, t1 = 1;
+      for (const [p, d, lo, hi] of [[a.x, b.x - a.x, q.x0, q.x1], [a.z, b.z - a.z, q.z0, q.z1]] as const) {
+        if (Math.abs(d) < 1e-9) { if (p <= lo || p >= hi) return false; continue; }
+        const u = (lo - p) / d, v = (hi - p) / d;
+        t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+      }
+      return t0 < t1;
+    };
+    return this.boxes.some((q) => !q.low && cut(q)) || this.gates.some((g) => g.hp > 0 && !inside(a, g.box) && !inside(b, g.box) && cut(g.box));
   }
 
   private collide(u: Unit): void {
