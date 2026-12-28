@@ -1,6 +1,8 @@
 import type { Mission } from './types';
 
 const wide = [{ x: -9, z: -34, hw: 4 }, { x: 10, z: -32, hw: 4 }];
+/** The same with free space for the battering ram, which rolls on the left side of the way. */
+const beside = [{ x: -15, z: -34, hw: 4 }, { x: 10, z: -32, hw: 4 }];
 /** The campaign. Each mission opens after the victory in the one before it. */
 export const MISSIONS: Mission[] = [
   {
@@ -72,7 +74,7 @@ export const MISSIONS: Mission[] = [
       { x: -16, z: 38, kinds: { spear: 3, bow: 2 } },
     ],
     wallBows: 4,
-    barricades: wide,
+    barricades: beside,
     chests: [{ x: 42, z: -40 }, { x: -42, z: 30 }, { x: 23, z: 50 }],
     pots: [{ x: 9, z: -28 }, { x: -9, z: -11 }, { x: -9, z: 19 }, { x: 11, z: 22 }, { x: 7, z: 30 }],
     ram: true, waves: [],
@@ -127,7 +129,7 @@ export const MISSIONS: Mission[] = [
       { x: 17, z: 38, kinds: { sword: 4, bow: 2 } },
     ],
     wallBows: 6,
-    barricades: wide,
+    barricades: beside,
     chests: [{ x: -40, z: -42 }, { x: 44, z: 10 }, { x: -23, z: 50 }],
     pots: [{ x: -14, z: -27 }, { x: 13, z: -19 }, { x: -10, z: 19 }, { x: 11, z: 15 }, { x: 4, z: 33 }],
     ram: true, waves: [],
@@ -147,7 +149,7 @@ export const MISSIONS: Mission[] = [
       { x: -17, z: 40, kinds: { spear: 3, bow: 3 } },
     ],
     wallBows: 4,
-    barricades: wide,
+    barricades: beside,
     chests: [{ x: 38, z: -46 }, { x: -44, z: 16 }, { x: 23, z: 50 }],
     pots: [{ x: 4, z: -45 }, { x: -13, z: -29 }, { x: 14, z: -21 }, { x: -11, z: 19 }, { x: 10, z: 21 }],
     ram: true, waves: [],
@@ -167,7 +169,7 @@ export const MISSIONS: Mission[] = [
       { x: 17, z: 40, kinds: { horseman: 3 } },
     ],
     wallBows: 6,
-    barricades: [{ x: -12, z: -40, hw: 4 }, { x: 12, z: -14, hw: 4 }],
+    barricades: [{ x: -15, z: -40, hw: 4 }, { x: 12, z: -14, hw: 4 }],
     chests: [{ x: -44, z: -44 }, { x: 46, z: 30 }, { x: -25, z: 52 }],
     pots: [{ x: -14, z: -29 }, { x: 13, z: -23 }, { x: -11, z: 19 }, { x: 12, z: 21 }, { x: 4, z: 33 }],
     ram: true, waves: [],

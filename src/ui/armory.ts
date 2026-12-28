@@ -74,8 +74,10 @@ export function armoryPage(s: Save, room: Showroom, o: { back: () => void; keep:
 
   // A finger on the left side turns the hero.
   const stage = h('div.fitting');
-  stage.addEventListener('pointerdown', (e) => { try { stage.setPointerCapture(e.pointerId); } catch { /* The finger is gone already. */ } });
-  stage.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') room.turn(e.movementX * 0.011); });
+  let held = -1, x = 0;
+  stage.addEventListener('pointerdown', (e) => { held = e.pointerId; x = e.clientX; try { stage.setPointerCapture(e.pointerId); } catch { /* The finger is gone already. */ } });
+  stage.addEventListener('pointermove', (e) => { if (e.pointerId !== held) return; room.turn((e.clientX - x) * 0.011); x = e.clientX; });
+  for (const n of ['pointerup', 'pointercancel'] as const) stage.addEventListener(n, () => { held = -1; });
   const page = h('div.page.armory', null, stage, h('div.shop', null, h('div.head', null, h('button.btn2.quiet', { type: 'button', onclick: o.back }, 'Back'), h('h2', null, 'Armory'), gold), tabs, list, about, bars));
   open(tab);
   return page;

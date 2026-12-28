@@ -156,7 +156,7 @@ export class World {
       id: this.nextId++, kind, side, x, z, y: 0, vx: 0, vz: 0, vy: 0, kx: 0, kz: 0, yaw: foe ? Math.PI : 0, r: b.r, hp, maxHp: hp,
       speed: b.speed * (foe || own ? this.rng.range(0.93, 1.07) : 1), dmg: b.dmg * (foe ? this.dmgScale : own ? lv : 1), reach: b.reach,
       act: 'idle', at: 0, dur: 0, cool: this.rng.range(0, b.cool), think: this.rng.next() * 0.25, target: -1, asleep: false, post: false, flash: 0,
-      blocking: false, slide: 0, slideDir: 1, trampled: 0, burn: 0, cold: 0, slot: 0, gone: false, move: null, boss: null, phase2: false, summons: 0, tx: 0, tz: 0,
+      blocking: false, slide: 0, slideDir: 1, trampled: 0, gallop: 0, burn: 0, cold: 0, slot: 0, gone: false, move: null, boss: null, phase2: false, summons: 0, tx: 0, tz: 0,
     };
     this.units.push(u);
     this.byId.set(u.id, u);
@@ -264,7 +264,7 @@ export class World {
       }
       if (u === this.hero) continue;
       u.at += dt;
-      if (u.act === 'dead') { if (u.at > 2.4) u.gone = true; }
+      if (u.act === 'dead') { if (u.at > 2.4) u.gone = true; if (!u.post && u.y > 0) u.y = Math.max(0, u.y - 12 * dt); }
       else this.stepUnit(u, dt);
       this.slideKnock(u, dt);
     }
@@ -459,10 +459,11 @@ export class World {
     }
     const from = struck[0];
     if (p !== 'lightning' || !from) return;
+    const zone = this.zone(from.x, from.z);
     let last = from, left = 3;
     for (const u of this.units) {
       if (left === 0) break;
-      if (u.side === 0 || struck.includes(u) || !this.alive(u) || dist(u.x, u.z, from.x, from.z) > 8) continue;
+      if (u.side === 0 || struck.includes(u) || !this.alive(u) || dist(u.x, u.z, from.x, from.z) > 8 || (!u.post && !this.linked(zone, this.zone(u.x, u.z), 0))) continue;
       this.events.push({ k: 'zap', x: last.x, y: last.y + centre(last), z: last.z, n: u.id, s: `${u.x},${u.y + centre(u)},${u.z}` });
       this.hurt(u, dmg * 0.5, last.x, last.z, { heavy: false, knock: 2, by: this.hero, shot: true });
       last = u; left--;
@@ -978,11 +979,11 @@ export class World {
   }
 
   private stepRider(u: Unit, target: Unit | null, dt: number): void {
-    if (u.slide > 0 && u.dur > 0) {
+    if (u.gallop > 0) {
       // After a hit the rider goes on, turns, and comes back.
-      u.dur -= dt;
+      u.gallop -= dt;
       this.walk(u, u.tx, u.tz, u.speed, dt);
-      if (dist(u.x, u.z, u.tx, u.tz) < 2) u.dur = 0;
+      if (dist(u.x, u.z, u.tx, u.tz) < 2) u.gallop = 0;
       return;
     }
     if (target) {
@@ -994,7 +995,7 @@ export class World {
         u.cool = UNITS[u.kind].cool;
         const a = Math.atan2(target.x - u.x, target.z - u.z) + this.rng.range(-0.5, 0.5);
         u.tx = target.x + Math.sin(a) * 11; u.tz = target.z + Math.cos(a) * 11;
-        u.dur = 1.5; u.slide = 0.01; u.slideDir = 0;
+        u.gallop = 1.5;
       }
       return;
     }

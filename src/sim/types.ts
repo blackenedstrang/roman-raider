@@ -42,6 +42,8 @@ export interface Unit {
   /** Tries to walk around a thing that stands in the way. */
   slide: number; slideDir: number;
   trampled: number;
+  /** Seconds that a rider still gallops on after his blow. */
+  gallop: number;
   /** Seconds that the unit still burns or is cold. */
   burn: number; cold: number;
   slot: number;
