@@ -38,9 +38,27 @@ function offline(): Plugin {
   };
 }
 
+/** Three.js names its objects with Math.random(). The build gives it the secure random numbers of the browser. */
+function secureNames(): Plugin {
+  let done = false;
+  return {
+    name: 'secure-names',
+    apply: 'build',
+    transform(code, id) {
+      if (!id.includes('/three/') || !code.includes('function generateUUID()')) return;
+      let n = 0;
+      const next = code.replace(/const (d[0-3]) = Math\.random\(\) \* 0xffffffff \| 0;/g, (_, d: string) => { n++; return `const ${d} = crypto.getRandomValues( new Int32Array( 1 ) )[ 0 ];`; });
+      if (n !== 4) this.error('Three.js makes its names in a new way. Look at generateUUID.');
+      done = true;
+      return { code: next, map: null };
+    },
+    buildEnd(e) { if (!e && !done) this.error('Three.js has no generateUUID now. Remove this plugin.'); },
+  };
+}
+
 export default defineConfig({
   base: './',
   build: { target: 'es2022', chunkSizeWarningLimit: 2500, assetsInlineLimit: 0 },
   define: { __VERSION__: JSON.stringify(short), __OLD_VERSIONS__: JSON.stringify(old) },
-  plugins: [offline(), { name: 'version', transformIndexHtml: (html) => html.replace('%VERSION%', `v${short}`) }],
+  plugins: [secureNames(), offline(), { name: 'version', transformIndexHtml: (html) => html.replace('%VERSION%', `v${short}`) }],
 });

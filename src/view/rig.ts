@@ -44,7 +44,7 @@ class Figure {
   dispose(): void { this.mesh.skeleton.dispose(); this.mat.dispose(); this.root.removeFromParent(); }
 }
 
-export type ManAct = 'stand' | 'run' | 'swing1' | 'swing2' | 'swing3' | 'wind' | 'chop' | 'throw' | 'aim' | 'loose' | 'block' | 'roll' | 'hit' | 'down' | 'dead' | 'cheer' | 'roar' | 'spin' | 'leap' | 'sit';
+export type ManAct = 'stand' | 'run' | 'swing1' | 'swing2' | 'swing3' | 'wind' | 'chop' | 'throw' | 'aim' | 'loose' | 'block' | 'roll' | 'hit' | 'down' | 'dead' | 'cheer' | 'roar' | 'spin' | 'leap' | 'sit' | 'show';
 export interface ManPose { act: ManAct; t: number; dur: number; speed: number; step: number; mounted: boolean; guard: boolean; big: boolean }
 
 const ease = (x: number): number => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
@@ -114,6 +114,7 @@ export class Man extends Figure {
         if (p.big) { this.set(B.torso, -0.38 * w, 0, 0); this.set(B.armR, -2.95 * w, 0.2, -0.1); this.set(B.armL, -2.85 * w, -0.2, 0.1); this.set(B.foreL, -0.8 * w); this.set(B.foreR, -0.8 * w); }
         break;
       }
+      case 'show': rate = 8; this.set(B.armR, -0.75, -0.1, -0.5); this.set(B.foreR, -0.95); this.set(B.weapon, 0.12 + Math.sin(T * 1.3) * 0.08); this.set(B.torso, breath, 0.18, 0); break;
       case 'throw': {
         rate = 26;
         const w = ease(k * 3), h = ease((k - 0.33) * 5);

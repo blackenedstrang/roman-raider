@@ -42,6 +42,10 @@ export interface Unit {
   /** Tries to walk around a thing that stands in the way. */
   slide: number; slideDir: number;
   trampled: number;
+  /** Seconds that a rider still gallops on after his blow. */
+  gallop: number;
+  /** Seconds that the unit still burns or is cold. */
+  burn: number; cold: number;
   slot: number;
   gone: boolean;
   /** The special move that a boss makes now. */
@@ -92,7 +96,12 @@ export const noInput = (): Input => ({ mx: 0, my: 0, camYaw: 0, camPitch: 0, att
 
 export interface HeroStats {
   maxHp: number; dmg: number; guard: number; horseSpeed: number; furyGain: number; pilumDmg: number; pilums: number;
+  /** More damage when the horse runs enemies over. */
+  trample: number;
+  power: Power | null;
 }
+/** What a magic sword does: fire burns, ice makes slow, and lightning jumps to the next enemies. */
+export type Power = 'fire' | 'ice' | 'lightning';
 export interface ArmyStats { legion: number; archers: number; riders: number; level: number }
 
 export type Theme = 'forest' | 'coast' | 'desert' | 'marble' | 'snow' | 'steppe' | 'rome' | 'night' | 'dark';
@@ -102,6 +111,8 @@ export interface Wave { kinds: Partial<Record<Kind, number>>; boss?: string }
 export interface Mission {
   id: string;
   type: 'raid' | 'defend' | 'endless';
+  /** How old the king is: 0 strong, 1 gray, 2 too old to fight. */
+  king: 0 | 1 | 2;
   name: string; empire: string; theme: Theme;
   /** What the king says before the mission. */
   words: string;
@@ -122,5 +133,5 @@ export type EventKind =
   | 'swing' | 'hit' | 'heavy' | 'block' | 'parry' | 'hurt' | 'kill' | 'shoot' | 'throw' | 'stick' | 'boom' | 'slam'
   | 'coin' | 'gem' | 'bread' | 'chest' | 'gatehit' | 'gatebreak' | 'mount' | 'dismount' | 'whistle' | 'jump' | 'land' | 'roll'
   | 'fury' | 'furyend' | 'order' | 'bossin' | 'bossdown' | 'roar' | 'wave' | 'waveclear' | 'down' | 'respawn' | 'reinforce'
-  | 'flag' | 'won' | 'lost' | 'bolt' | 'guardbreak' | 'message' | 'trample' | 'boon' | 'gallop';
+  | 'flag' | 'won' | 'lost' | 'bolt' | 'guardbreak' | 'message' | 'trample' | 'boon' | 'gallop' | 'zap';
 export interface Ev { k: EventKind; x: number; y: number; z: number; n: number; s: string }

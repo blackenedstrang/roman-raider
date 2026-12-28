@@ -5,7 +5,7 @@ import type { Ev, Unit } from '../sim/types';
 import type { World } from '../sim/world';
 import type { HorseLook } from './beasts';
 import { buildCastle, flagMaterial, type CastleView } from './castle';
-import { ARCHER, BEAST, BOSS_HORSE, BOSS_LOOK, foeHorse, foeLook, kingLook, LEGION, OUR_HORSE, RIDER } from './empires';
+import { ARCHER, BEAST, BOSS_HORSE, BOSS_LOOK, CASTLE, FLAG, foeHorse, foeLook, kingLook, LEGION, OUR_HORSE, RIDER } from './empires';
 import { Effects } from './fx';
 import type { Look } from './look';
 import { paint } from './material';
@@ -16,6 +16,7 @@ import { lootGeometry, makeBallista, makeCatapult, makeChest, makeEagle, makePot
 
 export interface HeroDress { look: Look; horse: HorseLook }
 interface Actor { u: Unit; root: THREE.Group; man: Man | null; steed: Steed | null; elephant: Elephant | null; engine: { group: THREE.Group; arm: THREE.Object3D } | null; step: number; px: number; pz: number; speed: number; scale: number }
+const POWER_COLOR = { none: 0xe8f4ff, fire: 0xff8a20, ice: 0x70d8ff, lightning: 0xb0a0ff };
 const ALLY = new THREE.Color(0x4fd06a), FOE = new THREE.Color(0xf0432f);
 
 /** Draws the world. It reads the rules and never changes them. */
@@ -91,8 +92,8 @@ export class Stage {
     this.camera.aspect = w / h; this.camera.fov = w > h ? 56 : 74; this.camera.updateProjectionMatrix();
   }
 
-  load(w: World, dress: HeroDress, kingAge = 0): void {
-    this.dress = dress; this.kingAge = kingAge;
+  load(w: World, dress: HeroDress): void {
+    this.dress = dress; this.kingAge = w.m.king; this.slashColor = POWER_COLOR[w.stats.power ?? 'none'];
     for (const a of this.actors.values()) { a.man?.dispose(); a.steed?.dispose(); a.elephant?.dispose(); }
     this.actors.clear(); this.freeHorse?.dispose();
     this.scene.traverse((o) => { const m = o as THREE.Mesh; if ((m.isMesh || (o as THREE.Points).isPoints) && !Object.values(this.loot).includes(m as never) && !Object.values(this.shots).includes(m as never) && m !== this.bars && m !== this.beacon) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((q) => { const map = (q as THREE.MeshStandardMaterial).map; if (map && map.image && (map.image as HTMLCanvasElement).width > 900) map.dispose(); q.dispose(); }); } });
@@ -108,7 +109,7 @@ export class Stage {
     this.env?.dispose();
     this.env = this.makeEnv(a);
     this.scene.environment = this.env.texture; this.scene.environmentIntensity = a.stars ? 0.5 : 0.7;
-    this.castle = buildCastle(w, a.style, w.m.type !== 'raid');
+    this.castle = buildCastle(w, CASTLE[w.m.empire] ?? a.style, w.m.type !== 'raid', w.m.type === 'raid' ? FLAG[w.m.empire] : undefined);
     this.scene.add(this.castle.group);
     this.fx = new Effects();
     this.things = new THREE.Group();
@@ -142,7 +143,7 @@ export class Stage {
     a = { u, root, man: null, steed: null, elephant: null, engine: null, step: Math.random() * 6, px: u.x, pz: u.z, speed: 0, scale: 1 };
     const foe = u.side === 1;
     if (u.kind === 'elephant' || u.boss?.body === 'elephant') {
-      const [c, t, d] = BEAST[e] ?? BEAST.Carthage!; a.elephant = new Elephant(c, t, d || u.boss?.id === 'malachar'); root.add(a.elephant.root);
+      const [c, t, d] = BEAST[e] ?? BEAST.Carthage!; a.elephant = new Elephant(c, t, d); root.add(a.elephant.root);
       a.man = new Man(u.boss ? BOSS_LOOK[u.boss.id] ?? foeLook(e, 'spear', 0) : foeLook(e, 'spear', u.id)); a.man.root.position.set(0, 3.6, -0.1); a.elephant.bones[0]!.add(a.man.root); a.man.root.position.set(0, 1.35, -0.1);
       a.scale = u.boss ? u.boss.scale : 1;
     } else if (u.kind === 'siege') { a.engine = makeCatapult(0x6a2020); a.engine.group.rotation.y = Math.PI; root.add(a.engine.group); a.man = new Man(foeLook(e, 'sword', u.id)); a.man.root.position.set(2.1, 0, 0.6); root.add(a.man.root); }
@@ -191,7 +192,7 @@ export class Stage {
   }
 
   private sync(dt: number): void {
-    const w = this.world!, h = w.hero, live = new Set<number>();
+    const fx = this.fx, w = this.world!, h = w.hero, live = new Set<number>();
     for (const u of w.units) {
       live.add(u.id);
       const a = this.actor(u), moved = Math.hypot(u.x - a.px, u.z - a.pz);
@@ -204,7 +205,8 @@ export class Stage {
       a.root.visible = near || u.kind === 'elephant';
       if (!near && !a.elephant) continue;
       const flash = Math.min(1, u.flash * 7) * (u.boss || a.elephant ? 0.3 : 0.8), fury = u === h && w.furyT > 0;
-      for (const f of [a.man, a.steed, a.elephant]) if (f) { const c = f.mat.flash.value; if (fury) c.set(1, 0.62, 0.12, 0.4 + 0.2 * Math.sin(this.time * 14)); else if (u === h && w.invuln > 0.4 && u.act !== 'roll') c.set(0.6, 0.8, 1, 0.3 + 0.3 * Math.sin(this.time * 26)); else c.set(1, u.side === 0 ? 0.1 : 0.85, u.side === 0 ? 0.05 : 0.75, flash); }
+      for (const f of [a.man, a.steed, a.elephant]) if (f) { const c = f.mat.flash.value; if (fury) c.set(1, 0.62, 0.12, 0.4 + 0.2 * Math.sin(this.time * 14)); else if (u.cold > 0 && flash < 0.1) c.set(0.25, 0.7, 1, 0.45); else if (u === h && w.invuln > 0.4 && u.act !== 'roll') c.set(0.6, 0.8, 1, 0.3 + 0.3 * Math.sin(this.time * 26)); else c.set(1, u.side === 0 ? 0.1 : 0.85, u.side === 0 ? 0.05 : 0.75, flash); }
+      if (u.burn > 0 && Math.random() < dt * 16) fx.fire(u.x, u.y + 0.8 + Math.random(), u.z, 0.5);
       if (a.man) {
         const p = this.poseOf(u, a);
         if (a.elephant) p.mounted = false;
@@ -249,6 +251,7 @@ export class Stage {
       case 'bossdown': kick(1); fx.boom(e.x, e.z, 4); fx.spark(e.x, 2, e.z, 60, 0xffd24a, 13); break;
       case 'boom': kick(0.8); fx.boom(e.x, e.z, e.n > 3 ? e.n : 1.8); break;
       case 'slam': kick(e.s === 'arrows' ? 0.16 : 0.6); if (e.n > 0) { fx.wave(e.x, e.z, e.n * 1.25, e.s === 'arrows' ? 0xffc080 : 0xffe0b0, 0.4); fx.puff(e.x, 0.2, e.z, Math.round(e.n * 3.4), dust, e.s === 'arrows' ? 0.5 : 0.95, e.n * 1.7); if (e.s === 'arrows') for (let i = 0; i < 7; i++) fx.light.add({ x: e.x + (Math.random() - 0.5) * 4, y: 6 + Math.random() * 3, z: e.z + (Math.random() - 0.5) * 4, vy: -40, size: 0.3, life: 0.2, drag: 0 }, 0xffd8a0); } break;
+      case 'zap': { const [x, y, z] = e.s.split(',').map(Number) as [number, number, number]; for (let i = 0; i <= 14; i++) { const k = i / 14, j = i % 14 ? 0.35 : 0; fx.light.add({ x: lerp(e.x, x, k) + (Math.random() - 0.5) * j, y: lerp(e.y, y, k) + (Math.random() - 0.5) * j, z: lerp(e.z, z, k) + (Math.random() - 0.5) * j, size: 0.5, life: 0.22, drag: 0 }, 0x9fd4ff); } fx.flash(x, y, z, 1.6, 0xc0e4ff); break; }
       case 'gatehit': fx.puff((Math.random() - 0.5) * 5, 1.5, e.z - Math.sign(e.z - h.z || 1) * 0.8, 3, 0xb09070, 0.5); fx.spark((Math.random() - 0.5) * 4, 1.8, e.z - 0.8, 4, 0xffd090, 4); if (e.n > 30) kick(0.45); break;
       case 'gatebreak': kick(1.1); for (let i = -1; i <= 1; i++) fx.puff(i * 2.4, 1.5, e.z, 12, 0xa08868, 1.5, 6); fx.spark(0, 2.5, e.z, 40, 0xffc070, 11); break;
       case 'trample': kick(0.22); fx.puff(e.x, 0.3, e.z, 6, dust, 0.7); fx.spark(e.x, 1, e.z, 8, 0xffe0a0); break;
@@ -269,7 +272,7 @@ export class Stage {
       default: break;
     }
   }
-  slashColor = 0xe8f4ff;
+  private slashColor = POWER_COLOR.none;
   private closest(x: number, z: number): number { let b = 9, y = 0; for (const u of this.world!.units) { const d = dist(u.x, u.z, x, z); if (d < b) { b = d; y = u.yaw; } } return y; }
 
   render(dt: number): void {
@@ -280,7 +283,7 @@ export class Stage {
     // Things.
     w.chests.forEach((c, i) => { const l = this.chests[i]!.lid; l.rotation.x = lerp(l.rotation.x, c.open ? -1.9 : 0, 1 - Math.exp(-8 * dt)); if (!c.open && Math.random() < dt * 5) fx.light.add({ x: c.x + (Math.random() - 0.5) * 1.4, y: 0.7 + Math.random() * 0.8, z: c.z + (Math.random() - 0.5) * 1.4, vy: 0.5, size: 0.22, life: 0.7 }, 0xffe080); });
     w.pots.forEach((p, i) => { this.pots[i]!.visible = p.alive; if (p.alive && Math.random() < dt * 14 && dist(p.x, p.z, h.x, h.z) < 40) fx.fire(p.x, 1.4, p.z, 0.3); });
-    if (this.ram && w.ram) { this.ram.group.position.set(0, 0, w.ram.z); this.ram.beam.position.z = w.ram.hit > 0 ? 1.5 * (w.ram.hit / 0.35) : w.ram.moving ? 0 : -clamp(w.ram.t / 1.7, 0, 1) * 1.1; if (w.ram.moving && Math.random() < dt * 8) fx.puff(1.2, 0.1, w.ram.z - 1.7, 1, 0xc0a888, 0.5); }
+    if (this.ram && w.ram) { this.ram.group.position.set(w.ram.x, 0, w.ram.z); this.ram.group.visible = dist(w.ram.x, w.ram.z, this.camera.position.x, this.camera.position.z) > 3.4; this.ram.beam.position.z = w.ram.hit > 0 ? 1.5 * (w.ram.hit / 0.35) : w.ram.moving ? 0 : -clamp(w.ram.t / 1.7, 0, 1) * 1.1; if (w.ram.moving && Math.random() < dt * 8) fx.puff(w.ram.x + 1.2, 0.1, w.ram.z - 1.7, 1, 0xc0a888, 0.5); }
     w.ballistas.forEach((b, i) => { this.ballistas[i]!.head.rotation.set(-b.pitch, b.yaw, 0, 'YXZ'); });
     this.castle!.tick(t);
     w.gates.forEach((g, i) => {

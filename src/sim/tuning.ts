@@ -29,6 +29,16 @@ export const UNITS: Record<Kind, Base> = {
   boss: { hp: 700, dmg: 22, speed: 4, reach: 3.2, r: 0.9, wind: 0.6, cool: 1.8, gold: 160 },
 };
 
+const man = 'man' as const;
 export const BOSSES: Record<string, BossDef> = {
-  grix: { id: 'grix', name: 'Grix the Bandit Chief', hp: 1100, dmg: 17, speed: 4, scale: 1.45, body: 'man', moves: ['slam', 'spin'], guards: ['sword'] },
+  grix: { id: 'grix', name: 'Grix the Bandit Chief', hp: 1100, dmg: 17, speed: 4, scale: 1.45, body: man, moves: ['slam', 'spin'], guards: ['sword'] },
+  vercan: { id: 'vercan', name: 'Vercan the Gaul', hp: 1500, dmg: 19, speed: 4.4, scale: 1.45, body: man, moves: ['leap', 'slam', 'spin'], guards: ['sword'] },
+  grix2: { id: 'grix2', name: 'Grix the Angry', hp: 1500, dmg: 20, speed: 4.5, scale: 1.55, body: man, moves: ['slam', 'spin', 'charge'], guards: ['sword', 'bow'] },
+  hanno: { id: 'hanno', name: 'Hanno and his war elephant', hp: 2500, dmg: 23, speed: 3.9, scale: 1.25, body: 'elephant', moves: ['slam', 'charge', 'spin'], guards: ['spear'] },
+  khefru: { id: 'khefru', name: 'Pharaoh Khefru', hp: 2400, dmg: 22, speed: 3.6, scale: 1.45, body: man, moves: ['volley', 'fire', 'summon', 'slam'], guards: ['spear', 'sword'] },
+  rider: { id: 'rider', name: 'The Black Rider', hp: 2600, dmg: 25, speed: 7, scale: 1.25, body: 'rider', moves: ['charge', 'slam', 'charge'], guards: ['horseman'] },
+  leonax: { id: 'leonax', name: 'Leonax of Sparta', hp: 3100, dmg: 26, speed: 4.8, scale: 1.45, body: man, moves: ['leap', 'charge', 'spin'], guards: ['shield'] },
+  ragnar: { id: 'ragnar', name: 'Ragnar the Ice Giant', hp: 3700, dmg: 28, speed: 4.2, scale: 1.8, body: man, moves: ['slam', 'leap', 'spin', 'volley'], guards: ['brute'] },
+  daraxes: { id: 'daraxes', name: 'Shah Daraxes', hp: 3700, dmg: 28, speed: 7.5, scale: 1.3, body: 'rider', moves: ['charge', 'volley', 'slam', 'summon'], guards: ['horseman'] },
+  malachar: { id: 'malachar', name: 'Malachar the Dark Emperor', hp: 5600, dmg: 31, speed: 4.6, scale: 1.75, body: man, moves: ['slam', 'fire', 'leap', 'spin', 'volley', 'summon'], guards: ['shield', 'sword'] },
 };

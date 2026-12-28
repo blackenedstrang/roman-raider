@@ -21,6 +21,13 @@ const I = {
   eagle: `<path d="M24 9c3 0 4 2 4 4 5-1 11-3 17-8-1 11-7 17-14 19l2 8-6-3-3 8-3-8-6 3 2-8C10 22 4 16 3 5c6 5 12 7 17 8 0-2 1-4 4-4z" fill="${G}" stroke="#8a5a10" stroke-width="1.500"/>`,
   lock: `<path d="M14 21v-6a10 10 0 0 1 20 0v6" fill="none" stroke="#9a8a70" stroke-width="5"/><rect x="9" y="20" width="30" height="22" rx="4" fill="#6a5a48" stroke="#3a2a1c" stroke-width="2"/><circle cx="24" cy="30" r="4" fill="#2a1c10"/>`,
   heart: `<path d="M24 42C8 31 4 23 6 15c3-9 14-9 18-1 4-8 15-8 18 1 2 8-2 16-18 27z" fill="${R}" stroke="#5a0a0a" stroke-width="2"/>`,
+  castle: `<path d="M6 42V16h5v5h5v-5h5v5h6v-5h5v5h5v-5h5v26z" fill="#d8c8a4" stroke="${D}" stroke-width="2"/><path d="M19 42V33a5 5 0 0 1 10 0v9z" fill="${D}"/><path d="M24 16V4l11 4-11 4" fill="${R}" stroke="${D}" stroke-width="1.500"/>`,
+  helmet: `<path d="M10 14C12 5 36 5 38 14l-3 3H13z" fill="${R}" stroke="${D}" stroke-width="2"/><path d="M11 30c-1-12 4-17 13-17s14 5 13 17l-2 12h-6l1-12-6-2-6 2 1 12h-6z" fill="${S}" stroke="${D}" stroke-width="2"/><path d="M11 27h26" stroke="${G}" stroke-width="3"/>`,
+  armor: `<path d="M9 12l9-5c2 4 10 4 12 0l9 5-3 9 1 20H11l1-20z" fill="${S}" stroke="${D}" stroke-width="2"/><path d="M12 22h24M12 28h24M11.500 34h25" stroke="${D}" stroke-width="1.500"/><circle cx="24" cy="16" r="3" fill="${G}"/>`,
+  cape: `<path d="M16 7h16l7 34c-5 3-9-1-15 1s-10 2-15-1z" fill="${R}" stroke="${D}" stroke-width="2"/><path d="M20 12l-4 27M28 12l4 27M24 12v28" stroke="#8a1610" stroke-width="2"/><circle cx="16" cy="8" r="4" fill="${G}"/><circle cx="32" cy="8" r="4" fill="${G}"/>`,
+  saddle: `<path d="M6 16c8-7 28-7 36 0l-3 21c-9 4-21 4-30 0z" fill="${R}" stroke="${G}" stroke-width="3"/><path d="M14 14c4 7 16 7 20 0l1-5c-6 5-16 5-22 0z" fill="#8a5a30" stroke="${D}" stroke-width="2"/><circle cx="24" cy="29" r="4" fill="${G}"/>`,
+  paint: `<path d="M24 5C12 5 4 13 4 24s9 19 20 19c5 0 5-4 3-7s0-6 4-6h6c4 0 7-3 7-8C44 12 35 5 24 5z" fill="#e8c890" stroke="${D}" stroke-width="2"/><circle cx="14" cy="18" r="4" fill="${R}"/><circle cx="24" cy="12" r="4" fill="${G}"/><circle cx="34" cy="17" r="4" fill="#3a6ad0"/><circle cx="13" cy="29" r="4" fill="#3f9a50"/>`,
+  bow: `<path d="M12 5c22 6 26 26 24 37" fill="none" stroke="#a8642f" stroke-width="5" stroke-linecap="round"/><path d="M12 5 36 42" stroke="${W}" stroke-width="2"/><path d="M7 41 38 12" stroke="${G}" stroke-width="3"/><path d="M42 8l-3 10-7-7z" fill="${S}" stroke="${D}" stroke-width="1.500"/>`,
   crown: `<path d="M5 14l10 9 9-16 9 16 10-9-4 25H9z" fill="${G}" stroke="#8a5a10" stroke-width="2"/><circle cx="24" cy="31" r="4" fill="${R}"/><circle cx="14" cy="31" r="2.500" fill="#3a6ad0"/><circle cx="34" cy="31" r="2.500" fill="#3a6ad0"/>`,
 };
 export type Icon = keyof typeof I;
