@@ -470,12 +470,15 @@ export class World {
     }
   }
 
+  /** Did the enemies break a gate of the player? The soldiers repair it after the wave, but the star is lost. */
+  gateFell = false;
   hitGate(g: Gate, dmg: number): void {
     if (g.hp <= 0) return;
     g.hp -= dmg; g.shake = 0.25;
     this.ev('gatehit', 0, g.z, 2, dmg);
     if (g.hp > 0) return;
     g.hp = 0;
+    if (g.side === 0) this.gateFell = true;
     this.ev('gatebreak', 0, g.z, 2.5, g.ring);
     if (this.m.type !== 'raid') return;
     this.broken = Math.max(this.broken, g.ring + 1);
@@ -705,6 +708,7 @@ export class World {
       }
       if (h.hp <= 0) {
         h.hp = 0;
+        this.at = null;
         this.dismount();
         this.set(h, 'dead');
         h.blocking = false;
@@ -1427,7 +1431,7 @@ export class World {
   stars(): number {
     if (this.phase !== 'won') return 0;
     const full = this.lives >= (this.hard ? LIVES - 1 : LIVES);
-    const third = this.m.type === 'raid' ? this.chests.every((c) => c.open) : this.gates.every((g) => g.hp > 0);
+    const third = this.m.type === 'raid' ? this.chests.every((c) => c.open) : !this.gateFell;
     return 1 + (full ? 1 : 0) + (third ? 1 : 0);
   }
 }

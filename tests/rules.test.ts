@@ -77,3 +77,13 @@ describe('a perfect block in a real fight', () => {
     expect(u.act).toBe('stagger'); run(w, 1); expect(u.act).toBe('stagger');
   });
 });
+describe('the defence of the castle', () => {
+  const night = () => { const w = new World(missionById('night'), { hero: baseStats(), army: baseArmy() }); return w; };
+  it('takes the gate star away for good when the gate breaks', () => {
+    const w = night(); w.phase = 'won'; const n = w.stars(); w.hitGate(w.gates[0]!, 1e6); w.gates[0]!.hp = 100; expect(w.stars()).toBe(n - 1);
+  });
+  it('lets go of the big bow when the hero falls', () => {
+    const w = night(), b = w.ballistas[0]!; Object.assign(w.hero, { x: b.x, z: b.z - 1.7 }); once(w, { use: true }); expect(w.at).toBe(b);
+    w.hurt(w.hero, 1e6, 0, 0, { heavy: false, knock: 0, by: w.spawn('sword', 1, 0, -40) }); expect(w.hero.act).toBe('dead'); expect(w.at).toBeNull();
+  });
+});
