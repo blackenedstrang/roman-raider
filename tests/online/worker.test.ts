@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isCode } from '../../src/online/code';
+import { makeCode } from '../../src/online/code';
 import worker, { networkOf, type Limiter } from '../../src/server/worker';
 import { cloud, DEVICE, king, OTHER, server, won } from './helpers';
 
@@ -9,28 +9,34 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe('API: player and progress', () => {
   it('makes the table at the first call, a player, and reads the progress back', async () => {
-    const s = await server();
+    const s = await server(), code = makeCode();
     expect(s.rows("SELECT name FROM sqlite_master WHERE type = 'table'")).toEqual([]);
-    const r = await s.call('POST', '/api/player', { name: 'Brave Iron Eagle', save: cloud({ stars: won(3, 2), gold: 40, at: 5 }) });
+    const r = await s.call('POST', '/api/player', { name: 'Brave Iron Eagle', save: cloud({ stars: won(3, 2), gold: 40, at: 5 }) }, code);
     expect(r.status).toBe(201);
-    expect(isCode(r.body.code)).toBe(true);
-    expect(Object.keys(r.body).sort()).toEqual(['code', 'name', 'save']);
-    expect(await s.put(r.body.code)).toMatchObject({ status: 200, body: { name: 'Brave Iron Eagle', save: { stars: won(3, 2), gold: 40 } } });
+    expect(Object.keys(r.body).sort()).toEqual(['name', 'save']);
+    expect(await s.put(code)).toMatchObject({ status: 200, body: { name: 'Brave Iron Eagle', save: { stars: won(3, 2), gold: 40 } } });
   });
   it('stores only a hash of the code, and no address', async () => {
-    const s = await server({ LIMIT_CALLS: { limit: async () => ({ success: true }) } });
-    const r = await s.call('POST', '/api/player', { name: 'Brave Iron Eagle', save: cloud({ stars: won(1) }) }, null, { 'cf-connecting-ip': '203.0.113.77' });
+    const s = await server({ LIMIT_CALLS: { limit: async () => ({ success: true }) } }), code = makeCode();
+    await s.call('POST', '/api/player', { name: 'Brave Iron Eagle', save: cloud({ stars: won(1) }) }, code, { 'cf-connecting-ip': '203.0.113.77' });
     const all = JSON.stringify(s.rows('SELECT * FROM players'));
-    expect(all).not.toContain(r.body.code.slice(5));
+    expect(all).not.toContain(code.slice(5));
     expect(all).not.toContain('203.0.113');
     expect(s.rows('SELECT code_hash FROM players')[0]!.code_hash).toMatch(/^[0-9a-f]{64}$/);
   });
   it('makes a player with a name and without any progress, but not without a name', async () => {
     const s = await server();
-    expect((await s.call('POST', '/api/player', { name: '  Bold   Max ', save: cloud() })).body.name).toBe('Bold Max');
-    expect((await s.call('POST', '/api/player', { save: cloud({ stars: won(3) }) })).body).toEqual({ error: 'bad_input' });
-    expect((await s.call('POST', '/api/player', { name: '5tupid rex', save: cloud() })).body).toEqual({ error: 'bad_name' });
+    expect((await s.call('POST', '/api/player', { name: '  Bold   Max ', save: cloud() }, makeCode())).body.name).toBe('Bold Max');
+    expect((await s.call('POST', '/api/player', { save: cloud({ stars: won(3) }) }, makeCode())).body).toEqual({ error: 'bad_input' });
+    for (const code of [null, 'ROMA-AAAA']) expect((await s.call('POST', '/api/player', { name: 'Max', save: cloud() }, code)).body).toEqual({ error: 'bad_input' });
+    expect((await s.call('POST', '/api/player', { name: '5tupid rex', save: cloud() }, makeCode())).body).toEqual({ error: 'bad_name' });
     expect(s.rows('SELECT name FROM players')).toEqual([{ name: 'Bold Max' }]);
+  });
+  it('the same call two times makes one player, and keeps the best of both', async () => {
+    const s = await server(), code = makeCode(), make = (name: string, n: number) => s.call('POST', '/api/player', { name, save: cloud({ stars: won(n), at: n }) }, code);
+    expect((await make('Max', 3)).status).toBe(201);
+    expect(await make('Rex', 2)).toMatchObject({ status: 201, body: { name: 'Max', save: { stars: won(3) } } });
+    expect(s.rows('SELECT name, campaign FROM players')).toEqual([{ name: 'Max', campaign: 303 }]);
   });
   it('two players can have the same name, and the name opens nothing', async () => {
     const s = await server(), a = await s.join({ stars: won(9) }, 'Max'), b = await s.join({ stars: won(1) }, 'Max');
@@ -178,7 +184,7 @@ describe('API: bad calls and missing parts', () => {
     const s = await server(), code = await s.join();
     for (const save of [{ stars: { night: 3 } }, { stars: won(9), king: true }, { best: { normal: 9, hard: 0 } }, { owned: ['axe'] }, { owned: ['laser'] }]) {
       expect((await s.put(code, save)).body).toEqual({ error: 'impossible' });
-      expect((await s.call('POST', '/api/player', { name: 'Max', save: cloud(save) })).status).toBe(400);
+      expect((await s.call('POST', '/api/player', { name: 'Max', save: cloud(save) }, makeCode())).status).toBe(400);
     }
     expect(s.rows('SELECT count(*) AS n FROM players')).toEqual([{ n: 1 }]);
   });
@@ -227,7 +233,7 @@ describe('API: bad calls and missing parts', () => {
     const keys: string[] = [], count: Record<string, number> = {};
     const limiter = (most: number): Limiter => ({ limit: async ({ key }) => { keys.push(key); count[key] = (count[key] ?? 0) + 1; return { success: count[key]! <= most }; } });
     const s = await server({ LIMIT_CALLS: limiter(100), LIMIT_KEYS: limiter(3), LIMIT_NEW: limiter(100) });
-    const make = async (ip: string) => (await s.call('POST', '/api/player', { name: 'Brave Iron Eagle', save: cloud() }, null, { 'cf-connecting-ip': ip })).status;
+    const make = async (ip: string) => (await s.call('POST', '/api/player', { name: 'Brave Iron Eagle', save: cloud() }, makeCode(), { 'cf-connecting-ip': ip })).status;
     const got = [];
     for (let i = 0; i < 5; i++) got.push(await make('203.0.113.77'));
     // The first call runs two times, because it also makes the table.

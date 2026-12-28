@@ -1,4 +1,5 @@
 import { freshSave, type Save } from '../../src/core/save';
+import { makeCode } from '../../src/online/code';
 import { cloudOf, type CloudSave } from '../../src/online/merge';
 import worker, { type Env } from '../../src/server/worker';
 import { MISSIONS } from '../../src/sim/missions';
@@ -26,7 +27,7 @@ export async function server(more: Partial<Env> = {}) {
     }), env);
     return { status: r.status, body: await r.json(), headers: r.headers };
   };
-  const join = async (save: Parameters<typeof cloud>[0] = { stars: won(1) }, name = 'Brave Iron Eagle'): Promise<string> => (await call('POST', '/api/player', { name, save: cloud(save) })).body.code as string;
+  const join = async (save: Parameters<typeof cloud>[0] = { stars: won(1) }, name = 'Brave Iron Eagle'): Promise<string> => { const code = makeCode(); await call('POST', '/api/player', { name, save: cloud(save) }, code); return code; };
   const put = (code: string | null, save: Parameters<typeof cloud>[0] = {}, device = DEVICE) => call('PUT', '/api/progress', { save: cloud(save, device) }, code);
   const rows = (sql: string) => db.sqlite.prepare(sql).all() as Record<string, unknown>[];
   return { db, env, call, join, put, rows, fetch: ((path: string, init: RequestInit) => worker.fetch(new Request(`https://roma.test${path}`, init), env)) as typeof fetch };

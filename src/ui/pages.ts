@@ -8,13 +8,14 @@ import { icon, type Icon } from './icons';
 declare const __VERSION__: string;
 declare const __OLD_VERSIONS__: { version: string; date: string; title: string }[];
 type Go = () => void;
-const button = (text: string, go: Go, cls = 'btn2') => h(`button.${cls}`, { type: 'button', onclick: go }, text);
-const sheet = (...kids: (Node | string | null)[]) => h('div.page.veil', null, h('div.sheet', null, ...kids));
+export const button = (text: string, go: Go, cls = 'btn2') => h<'button'>(`button.${cls}`, { type: 'button', onclick: go }, text);
+export const sheet = (...kids: (Node | string | null)[]) => h('div.page.veil', null, h('div.sheet', null, ...kids));
 export const stars = (n: number, fresh = false) => h('div.stars', { 'aria-label': `${n} of 3 stars` }, ...[1, 2, 3].map((i) => { const s = icon(i <= n ? 'star' : 'nostar', fresh && i <= n ? 'new' : ''); s.style.animationDelay = `${0.25 + i * 0.28}s`; return s; }));
 
-export function titlePage(o: { play: Go; settings: Go; versions: Go; king: boolean }): HTMLElement {
+export function titlePage(o: { play: Go; settings: Go; versions: Go; king: boolean; name: string | null; rename: Go }): HTMLElement {
   return h('div.page.title', null, h('div.in', null,
     h('h1.logo', null, 'Roman Raider', h('small', null, o.king ? 'Hail to the king! Protect your kingdom forever.' : 'Serve your king. Raid the empires. Win the crown.')),
+    o.name ? h('button.hail', { type: 'button', 'aria-label': `Hail, ${o.name}! Change your name`, onclick: o.rename }, 'Hail, ', h('bdi', null, o.name), '!') : null,
     button('Play', o.play, 'go'), h('div.btns', null, button('Settings', o.settings, 'btn2.quiet')), h('button.ver', { type: 'button', onclick: o.versions }, `Version ${__VERSION__}`)));
 }
 export function briefPage(m: Mission, had: number, o: { go: Go; back: Go }): HTMLElement {
@@ -41,11 +42,12 @@ export function reignPage(w: World, waves: number, gift: number, best: number, r
     h('div.facts', null, 'Enemies beaten', h('b', null, String(w.kills)), 'Time', h('b', null, `${Math.floor(w.t / 60)}:${String(Math.floor(w.t % 60)).padStart(2, '0')}`), 'Gold found', h('b', null, String(w.gold)), 'Gift of Rome', h('b', null, String(gift)), h('span.sum', null, 'Your gold'), h('b.sum', null, `+${w.gold + gift}`)),
     h('div.btns.center', null, button('Armory', o.armory, 'btn2.quiet'), button('Map', o.next, 'btn2.quiet'), button('Defend again', o.again, 'go')));
 }
-export function settingsPage(s: Save, o: { change: Go; back: Go; wipe: Go }): HTMLElement {
+export function settingsPage(s: Save, o: { change: Go; back: Go; wipe: Go; online: HTMLElement | null }): HTMLElement {
   const range = (k: 'sound' | 'music' | 'sens', lo: number, hi: number, name: string) => { const e = h<'input'>('input', { type: 'range', min: lo, max: hi, step: 0.05, 'aria-label': name }); e.value = String(s[k]); e.addEventListener('input', () => { s[k] = Number(e.value); o.change(); }); return e; };
   const seg = (names: [string, boolean][], get: () => boolean, set: (v: boolean) => void) => { const box = h('div.seg'), draw = () => box.replaceChildren(...names.map(([n, v]) => h('button', { type: 'button', 'aria-pressed': String(get() === v), onclick: () => { set(v); o.change(); draw(); } }, n))); draw(); return box; };
   let sure = false; const wipe = h('button.btn2.quiet', { type: 'button', onclick: () => { if (!sure) { sure = true; wipe.textContent = 'Really delete everything?'; } else o.wipe(); } }, 'Delete progress');
   return sheet(h('h2', null, 'Settings'), h('div.set', null, 'Battles', seg([['Normal', false], ['Hard', true]], () => s.hard, (v) => { s.hard = v; }), 'Sound', range('sound', 0, 1, 'Sound'), 'Music', range('music', 0, 1, 'Music'), 'Camera speed', range('sens', 0.3, 2.5, 'Camera speed'), 'Shaking', seg([['On', true], ['Off', false]], () => s.shake, (v) => { s.shake = v; })),
+    o.online,
     h('dl.keyshelp', null, ...([['W A S D, mouse', 'Move and look'], ['Left click or J', 'Sword'], ['Right click, Shift or K', 'Shield'], ['Space', 'Roll, or jump on the horse'], ['F', 'Throw a spear'], ['R', 'Fury of Rome'], ['E', 'Horse, or a machine'], ['Q or 1, 2, 3', 'Orders for your army']] as const).flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)])),
     h('div.btns.center', null, wipe, button('Done', o.back)));
 }

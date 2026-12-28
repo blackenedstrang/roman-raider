@@ -8,7 +8,7 @@ type Server = Awaited<ReturnType<typeof server>>;
 function device(s: Server, start: Record<string, string> = {}, more: OnlineOptions = {}) {
   const storage = memory({ [ONLINE_KEY]: '{"name":"Brave Iron Eagle"}', ...start });
   const d = {
-    storage, calls: [] as string[], down: null as null | 'offline' | 'error' | 'hangs' | 'html' | 'hotel', changed: 0,
+    storage, calls: [] as string[], down: null as null | 'offline' | 'error' | 'hangs' | 'html' | 'hotel' | 'lost', changed: 0,
     save: null as unknown as Save, online: null as unknown as Online,
     restart() {
       d.save = loadSave(storage);
@@ -23,6 +23,8 @@ function device(s: Server, start: Record<string, string> = {}, more: OnlineOptio
       if (d.down === 'error') return new Response('{"error":"try_later"}', { status: 503 });
       if (d.down === 'html') return new Response('<html>Welcome</html>', { status: 200 });
       if (d.down === 'hotel') return new Response('{"message":"log in"}', { status: 401 });
+      // The server does its work, and only the answer gets lost.
+      if (d.down === 'lost') { await s.fetch(path, init); throw new TypeError('Failed to fetch'); }
       return s.fetch(path, init);
     }) as typeof fetch,
     saved: () => JSON.parse(storage.m[SAVE_KEY]!) as Save,
@@ -62,6 +64,35 @@ describe('the name', () => {
     await a.online.sync();
     expect(names()).toEqual(['Max']);
     expect(stored().stars).toEqual(won(1));
+  });
+  it('a lost answer does not make the player two times, also after a restart and with a new name', async () => {
+    const a = visitor();
+    a.play({ stars: won(3) });
+    a.down = 'lost';
+    a.online.setName('Max');
+    await a.online.sync();
+    expect([a.online.code, names()]).toEqual([null, ['Max']]);
+    a.restart();
+    a.down = null;
+    a.play({ stars: won(4) });
+    a.online.setName('Rex');
+    await a.online.sync();
+    expect(names()).toEqual(['Rex']);
+    expect(stored().stars).toEqual(won(4));
+    await a.online.deleteOnline();
+    expect(names()).toEqual([]);
+  });
+  it('a lost answer and then the code of another player leave no second player behind', async () => {
+    const a = device(s), b = visitor();
+    a.play({ stars: won(2) });
+    await a.online.sync();
+    b.down = 'lost';
+    b.online.setName('Max');
+    await b.online.sync();
+    expect(names()).toHaveLength(2);
+    b.down = null;
+    expect(await b.online.useCode(a.online.code!)).toBe('ok');
+    expect(names()).toEqual(['Brave Iron Eagle']);
   });
   it('is no key: the same name on another device is another player', async () => {
     const a = visitor(), b = visitor();
@@ -335,6 +366,22 @@ describe('two devices', () => {
     a.online.wipe();
     b.play({ sound: 0.3 });
     expect(b.save).toMatchObject({ stars: {}, owned: [], sound: 0.3 });
+  });
+  it('the own code takes nothing away that did not go out yet', async () => {
+    const a = device(s);
+    a.play({ gold: 100, stars: won(1) });
+    await a.online.sync();
+    const code = a.online.code!;
+    await later();
+    a.down = 'offline';
+    a.play({ gold: 900, worn: { weapon: 'spatha' }, owned: ['spatha'] });
+    expect(await a.online.useCode(code)).toBe('offline');
+    a.down = null;
+    expect(await a.online.useCode(code)).toBe('ok');
+    expect([a.save.gold, a.save.worn, a.online.code]).toEqual([900, { weapon: 'spatha' }, code]);
+    expect([stored().gold, s.rows('SELECT shared FROM players')]).toEqual([900, [{ shared: 0 }]]);
+    await s.call('DELETE', '/api/player', undefined, code);
+    expect(await a.online.useCode(code)).toBe('wrong');
   });
   it('a wrong code changes nothing', async () => {
     const { b } = await pair(), was = b.online.code;

@@ -29,6 +29,7 @@ const I = {
   paint: `<path d="M24 5C12 5 4 13 4 24s9 19 20 19c5 0 5-4 3-7s0-6 4-6h6c4 0 7-3 7-8C44 12 35 5 24 5z" fill="#e8c890" stroke="${D}" stroke-width="2"/><circle cx="14" cy="18" r="4" fill="${R}"/><circle cx="24" cy="12" r="4" fill="${G}"/><circle cx="34" cy="17" r="4" fill="#3a6ad0"/><circle cx="13" cy="29" r="4" fill="#3f9a50"/>`,
   bow: `<path d="M12 5c22 6 26 26 24 37" fill="none" stroke="#a8642f" stroke-width="5" stroke-linecap="round"/><path d="M12 5 36 42" stroke="${W}" stroke-width="2"/><path d="M7 41 38 12" stroke="${G}" stroke-width="3"/><path d="M42 8l-3 10-7-7z" fill="${S}" stroke="${D}" stroke-width="1.500"/>`,
   crown: `<path d="M5 14l10 9 9-16 9 16 10-9-4 25H9z" fill="${G}" stroke="#8a5a10" stroke-width="2"/><circle cx="24" cy="31" r="4" fill="${R}"/><circle cx="14" cy="31" r="2.500" fill="#3a6ad0"/><circle cx="34" cy="31" r="2.500" fill="#3a6ad0"/>`,
+  dice: `<rect x="7" y="7" width="34" height="34" rx="7" fill="${W}" stroke="${D}" stroke-width="3"/><g fill="${R}"><circle cx="16" cy="16" r="3.500"/><circle cx="32" cy="16" r="3.500"/><circle cx="24" cy="24" r="3.500"/><circle cx="16" cy="32" r="3.500"/><circle cx="32" cy="32" r="3.500"/></g>`,
 };
 export type Icon = keyof typeof I;
 export const icon = (k: Icon, cls = ''): SVGSVGElement => svg(I[k], '0 0 48 48', cls);

@@ -2,18 +2,19 @@
  * The online part of the game on Cloudflare Workers: progress and the lists of the best Romans.
  * Only /api/* runs this code. All other addresses are static files.
  *
- *   POST   /api/player              makes a player         { name, save }   -> 201 { code, name, save }
+ *   POST   /api/player        code  makes a player         { name, save }   -> 201 { name, save }
  *   PUT    /api/progress      code  stores and merges      { save }         -> { name, save }
  *   PUT    /api/name          code  changes the name       { name }         -> { name }
  *   GET    /api/scores?list=        the 20 best            code only for the own place -> { top, me }
  *   POST   /api/recover       code  one more device joins  { save, leave? } -> { name, save }
  *   DELETE /api/player        code  deletes everything of the player        -> { deleted }
  *
+ * The device chooses the code of a new player. So the same call can come again after a lost answer, and it makes only one player.
  * "list" is campaign, normal, or hard. There is no call that sends a score: the lists come from the stored progress.
  * "code" is the secret code in the header "Authorization: Bearer ROMA-XXXX-XXXX-XXXX". It never stands in an address.
  * This code writes no log and stores no address of a visitor.
  */
-import { isCode, makeCode } from '../online/code';
+import { isCode } from '../online/code';
 import { checkCloud, join, merge, readCloud, type CloudSave } from '../online/merge';
 import { cleanName } from '../online/names';
 import { isList, isPossible, LISTS, scoreOf } from '../online/ranking';
@@ -151,14 +152,19 @@ async function limit(limiter: Limiter | undefined, key: string): Promise<void> {
 const LIST_SETS = LISTS.map((l) => `${l}_at = iif(${l} = ?, ${l}_at, ?), ${l} = ?`).join(', ');
 const listSets = (save: CloudSave, now: number): number[] => LISTS.flatMap((l) => { const n = scoreOf(save, l); return [n, now, n]; });
 
-async function newPlayer({ env, db, body, visitor }: Call): Promise<Response> {
+async function newPlayer({ request, env, db, body, visitor }: Call): Promise<Response> {
   await limit(env.LIMIT_KEYS, `new ${visitor}`);
+  const code = codeOf(request);
+  if (!code) throw bad();
   const save = readSave(body.save), name = readName(body.name);
   await limit(env.LIMIT_NEW, 'all');
-  const code = makeCode(), now = Date.now(), columns = LISTS.flatMap((l) => [l, `${l}_at`]);
-  await db.prepare(`INSERT INTO players (id, code_hash, name, save, ${columns.join(', ')}, created_at, updated_at) VALUES (?, ?, ?, ?, ${columns.map(() => '?').join(', ')}, ?, ?)`)
+  const now = Date.now(), columns = LISTS.flatMap((l) => [l, `${l}_at`]);
+  const done = await db.prepare(`INSERT INTO players (id, code_hash, name, save, ${columns.join(', ')}, created_at, updated_at) VALUES (?, ?, ?, ?, ${columns.map(() => '?').join(', ')}, ?, ?) ON CONFLICT (code_hash) DO NOTHING`)
     .bind(crypto.randomUUID(), await sha256(code), name, JSON.stringify(save), ...LISTS.flatMap((l) => [scoreOf(save, l), now]), now, now).run();
-  return answer({ code, name, save }, 201);
+  if (done.meta.changes > 0) return answer({ name, save }, 201);
+  // The player is there already: the answer to an earlier try got lost.
+  const had = await store(db, request, save, false);
+  return answer({ name: had.player.name, save: had.save }, 201);
 }
 
 /** Brings the copy of the device and the stored copy together. It writes only if something changed. */

@@ -4,7 +4,7 @@
  * No page here, so tests run it in Node.
  */
 import { freshSave, storeSave, type Save } from '../core/save';
-import { isCode, isDevice, makeDevice } from './code';
+import { isCode, isDevice, makeCode, makeDevice } from './code';
 import { checkCloud, cloudOf, DEVICES_MOST, hasProgress, merge, readCloud, sameCloud, totals, type CloudSave } from './merge';
 import { cleanName, randomName } from './names';
 import { battlesOf, starsOf, type List } from './ranking';
@@ -20,6 +20,11 @@ interface State {
   /** False after the player deleted the online data. Then nothing goes out until the player turns it on again. */
   on: boolean;
   code: string | null;
+  /**
+   * The code that this device chose for its new player, until the server says yes. When an answer gets lost,
+   * the next try sends the same code, so the server does not make the player a second time.
+   */
+  next: string | null;
   /** Null until the player enters one. Then there is no player on the server either. */
   name: string | null;
   nameSent: boolean;
@@ -85,7 +90,7 @@ export class Online {
     try { o = (JSON.parse(this.storage?.getItem(ONLINE_KEY) ?? '{}') ?? {}) as Record<string, unknown>; } catch { /* starts fresh */ }
     const device = isDevice(o.device) ? o.device : makeDevice();
     return {
-      on: o.on !== false, code: isCode(o.code) ? o.code : null, name: cleanName(o.name), nameSent: o.nameSent === true,
+      on: o.on !== false, code: isCode(o.code) ? o.code : null, next: isCode(o.next) ? o.next : null, name: cleanName(o.name), nameSent: o.nameSent === true,
       last: readCloud(o.last) ?? cloudOf(freshSave(), device, { counts: {}, gen: 0, at: 0 }), dirty: o.dirty === true, device,
     };
   }
@@ -201,13 +206,17 @@ export class Online {
     try {
       const sent = this.s.last, name = this.s.name;
       if (!this.s.code) {
-        const r = await this.call('POST', '/api/player', null, { name, save: sent });
+        const code = this.s.next ??= makeCode();
+        this.keep();
+        const r = await this.call('POST', '/api/player', code, { name, save: sent });
         this.refused(r);
-        if (r.status !== 201 || !isCode(r.body.code)) throw new Failed();
+        if (r.status !== 201) throw new Failed();
         const got = Online.saveOf(r);
         this.fresh();
-        this.s.code = r.body.code;
-        this.s.nameSent = name === this.s.name;
+        this.s.code = code;
+        this.s.next = null;
+        // An earlier try can have made the player with an earlier name.
+        this.s.nameSent = r.body.name === this.s.name;
         this.keep();
         this.take(sent, got);
         this.o.changed?.();
@@ -251,7 +260,7 @@ export class Online {
   /** The online data is gone, here or on another device. The progress on this device stays, and nothing goes out any more. */
   private forget(): void {
     this.fresh();
-    Object.assign(this.s, { on: false, code: null, nameSent: false, dirty: true });
+    Object.assign(this.s, { on: false, code: null, next: null, nameSent: false, dirty: true });
     this.keep();
     this.o.changed?.();
   }
@@ -286,14 +295,19 @@ export class Online {
       this.touch();
       if (!isCode(code)) return 'wrong';
       if (!this.usable) return 'offline';
-      const sent = this.s.last, old = this.s.code;
+      if (code === this.s.code) {
+        // The own code. There is nobody to join, and what did not go out yet must stay.
+        const r = await this.exchange();
+        return r === 'ok' && this.s.code !== code ? 'wrong' : r;
+      }
+      const sent = this.s.last, old = this.s.code ?? this.s.next;
       try {
-        const r = await this.call('POST', '/api/recover', code, { save: sent, ...(old && old !== code ? { leave: old } : {}) });
+        const r = await this.call('POST', '/api/recover', code, { save: sent, ...(old ? { leave: old } : {}) });
         if (Online.gone(r)) return 'wrong';
         if (r.status !== 200) throw new Failed();
         const got = Online.saveOf(r);
         this.fresh();
-        Object.assign(this.s, { on: true, code, name: cleanName(r.body.name) ?? this.s.name ?? randomName(this.o.random), nameSent: true });
+        Object.assign(this.s, { on: true, code, next: null, name: cleanName(r.body.name) ?? this.s.name ?? randomName(this.o.random), nameSent: true });
         this.keep();
         this.take(sent, got, true);
         if (this.open()) this.later(BUNDLE_MS);
@@ -306,9 +320,10 @@ export class Online {
   deleteOnline(): Promise<Answer> {
     return this.queue(async () => {
       this.fresh();
-      if (!this.s.code) { this.forget(); return 'ok'; }
+      const code = this.s.code ?? this.s.next;
+      if (!code) { this.forget(); return 'ok'; }
       try {
-        const r = await this.call('DELETE', '/api/player', this.s.code);
+        const r = await this.call('DELETE', '/api/player', code);
         // "No player" means that an earlier try worked and only its answer got lost.
         if (r.status !== 200 && !Online.gone(r)) throw new Failed();
         this.forget();
