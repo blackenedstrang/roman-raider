@@ -11,7 +11,7 @@ import { battlesOf, starsOf, type List } from './ranking';
 
 /** A key of its own: the old versions share the save, but they do not know this one. */
 export const ONLINE_KEY = 'roman-raider-online-v1';
-const WAIT_MS = 6000;
+const WAIT_S = 6;
 /** Changes go out together after this time. */
 export const BUNDLE_MS = 4000;
 const RETRY_MS = 60_000;
@@ -151,8 +151,12 @@ export class Online {
     if (this.o.network?.() === false) throw new Failed();
     const stop = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    // The race also ends a call that does not listen to the signal.
-    const late = new Promise<never>((_, no) => { timer = setTimeout(() => { no(new Failed()); stop.abort(); }, WAIT_MS); });
+    // The race also ends a call that does not listen to the signal. It counts single seconds: while a battle loads, a slow
+    // device can be busy for longer than the whole limit, and an answer that is there already must not count as lost.
+    const late = new Promise<never>((_, no) => {
+      const second = (left: number): void => { timer = setTimeout(() => { if (left > 1) second(left - 1); else { no(new Failed()); stop.abort(); } }, 1000); };
+      second(WAIT_S);
+    });
     const work = async (): Promise<Reply> => {
       const r = await (this.o.fetch ?? fetch)(path, {
         method, signal: stop.signal, cache: 'no-store', redirect: 'error', keepalive: this.o.leaving?.() === true,

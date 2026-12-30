@@ -253,7 +253,7 @@ The game and the server share one rule (`src/online/merge.ts`):
 - **Only the button Delete progress deletes progress.** It raises a number in the copy (`gen`), and the copy with the higher number wins as a whole. So an old copy cannot bring deleted progress back.
 - An empty or smaller save does not count as a deletion. The copy brings the rest back. This also means: **Delete progress** in a version before 1.2 empties the save, and version 1.2 brings it back at its next start.
 - Things that both devices bought while they were apart all stay, but the gold comes from one side. The player can win a little gold through this and never loses a thing.
-- The game sends 4 seconds after the last change, when the page goes away, at the start, when the page comes back, and when the internet comes back. After a failure it tries again after 1 minute, then 2, 4, 8, and 16.
+- The game sends 4 seconds after the last change, when the page goes away, at the start, when the page comes back, and when the internet comes back. A call without an answer counts as failed after 6 seconds, but only seconds in which the page can listen count. After a failure it tries again after 1 minute, then 2, 4, 8, and 16.
 
 ### Best Romans
 
@@ -338,6 +338,7 @@ The figures: `sculpt.ts` (heads), `body.ts` (body and bones), `armor.ts`, `helme
 | No server before version 1.2 | The game had to be fun first |
 | A secret code and not a login | A child needs no e-mail and no password, and the server knows nobody |
 | The device chooses the code of a new player | When the answer of the server gets lost, the next try brings the same code. Otherwise the player would stand in the lists two times |
+| The limit for a call counts single seconds | A slow device can be busy for more than 6 seconds while a battle or the room of the king loads. An answer that is there already must not count as lost |
 | Each new player gives a name | The lists need one, and the parent asked for it. An invented name is enough |
 | The lists have the side Campaign | The endless battle opens after ten victories. A new player gets a place after the first one |
 | The lists come from the stored progress | A score cannot differ from the progress, and nobody can send only a score |

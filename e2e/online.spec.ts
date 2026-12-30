@@ -35,6 +35,8 @@ test('a new player types a name, is in the story at once, and stands in the list
   // Each of these letters is also a key of the game.
   await page.keyboard.type('Jade  PWas Keks');
   await page.keyboard.press('Enter');
+  // A slow device is busy for some seconds while the room of the king loads. The answer of the server must not get lost.
+  await page.evaluate(() => { const t = performance.now(); while (performance.now() - t < 7000); });
   await expect(page.locator('.talk')).toContainText('I am the king of Rome');
   await expect.poll(async () => (await online(page)).code).toMatch(/^ROMA(-[A-Z2-9]{4}){3}$/);
   await button(page, 'Skip').tap();
