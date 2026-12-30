@@ -25,6 +25,17 @@ The game is a set of static files with a small API for the online progress and t
 
 If the build fails with a message about Node, open **Settings > Build** and add the build variable `NODE_VERSION` with the value `22`.
 
+## The site still shows the old version
+
+A finished build does not always bring the newest version online. The page of the build shows its commit and its log.
+
+- **The commit is an old one.** The button **Retry build** builds the same commit again, not the newest one. The next merge into `main` starts a build of the newest commit.
+- **The log ends with `wrangler versions upload` or `wrangler preview`.** These commands do not change the main address. Set the deploy command to `npx wrangler deploy` and the branch to `main`.
+- **There is no build for the newest commit.** Open **Settings > Build** of the Worker, and check that the repository is connected.
+- **The build is red.** Read the end of the log. A message about D1 or about permissions means that the token of the build needs more rights (see the next section).
+
+To see which version is live, look at the title page of the game: it shows the number of the version.
+
 ## The database
 
 The API is one Worker script, `src/server/worker.ts`. It runs only for addresses that start with `/api/`. Its data is in the D1 database `roman-raider`. The binding with the id of the database is in `wrangler.jsonc`. The id is not a secret: it opens nothing without your Cloudflare account.
