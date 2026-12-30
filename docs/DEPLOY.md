@@ -31,7 +31,7 @@ A finished build does not always bring the newest version online. The page of th
 
 - **The commit is an old one.** The button **Retry build** builds the same commit again, not the newest one. The next merge into `main` starts a build of the newest commit.
 - **The log ends with `wrangler versions upload` or `wrangler preview`.** These commands do not change the main address. Set the deploy command to `npx wrangler deploy` and the branch to `main`.
-- **There is no build for the newest commit.** Open **Settings > Build** of the Worker, and check that the repository is connected.
+- **There is no build for the newest commit.** Then Cloudflare does not hear about new commits. If it does, it shows its build next to the commit on GitHub. Open the [app of Cloudflare on GitHub](https://github.com/apps/cloudflare-workers-and-pages), select **Configure**, and allow it to use this repository. Then open **Settings > Build** of the Worker and connect the repository, again if necessary. The next merge into `main` starts a build.
 - **The build is red.** Read the end of the log. A message about D1 or about permissions means that the token of the build needs more rights (see the next section).
 
 To see which version is live, look at the title page of the game: it shows the number of the version.
