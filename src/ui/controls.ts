@@ -11,6 +11,8 @@ export class Controls {
   private tapped = new Set<Button>();
   private down = new Set<Button>();
   private stickId = -1; private lookId = -1; private lx = 0; private ly = 0;
+  /** Until this time a large move of the mouse is a jump: the browser reports some that no hand made when it locks the mouse. */
+  private jumps = 0;
   dx = 0; dy = 0;
   /** Seconds since the player turned the camera. */
   idle = 9;
@@ -28,22 +30,24 @@ export class Controls {
     addEventListener('keydown', (e) => this.key(e, true));
     addEventListener('keyup', (e) => this.key(e, false));
     addEventListener('blur', () => this.clear());
-    document.addEventListener('mousemove', (e) => { if (document.pointerLockElement === pad) this.turn(e.movementX, e.movementY, 0.0026); });
+    document.addEventListener('mousemove', (e) => { if (document.pointerLockElement === pad && !this.jump(e, e.movementX, e.movementY)) this.turn(e.movementX, e.movementY, 0.0026); });
     // The mouse has its own events: a pointer event comes only for the first button that goes down.
     pad.addEventListener('mousedown', (e) => { e.preventDefault(); if (this.active) this.mouse(e.button, true); });
     document.addEventListener('mouseup', (e) => this.mouse(e.button, false));
+    document.addEventListener('pointerlockerror', () => { this.jumps = 0; });
     let had = false;
-    document.addEventListener('pointerlockchange', () => { const on = document.pointerLockElement === pad; if (had && !on && this.active) this.onPause(); had = on; });
+    document.addEventListener('pointerlockchange', (e) => { const on = document.pointerLockElement === pad; this.jumps = on ? e.timeStamp + 1000 : 0; if (had && !on && this.active) this.onPause(); had = on; });
   }
   private setTouch(t: boolean): void { this.touch = t; }
   private mouse(b: number, on: boolean): void { const k: Button | null = b === 0 ? 'attack' : b === 2 ? 'shield' : b === 1 ? 'pilum' : null; if (k) { if (on) this.press(k); else this.release(k); } }
+  private jump(e: Event, x: number, y: number): boolean { return e.timeStamp < this.jumps && Math.hypot(x, y) > 100; }
   private turn(x: number, y: number, k: number): void { this.dx += x * k * this.sens; this.dy += y * k * this.sens; this.idle = 0; }
 
   private start(e: PointerEvent): void {
     if (!this.active) return;
     if (e.pointerType === 'mouse') {
       this.setTouch(false);
-      if (document.pointerLockElement !== this.pad) { try { const p = this.pad.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => undefined); } catch { /* The browser does not permit it. Then a drag turns the camera. */ } this.lookId = e.pointerId; this.lx = e.clientX; this.ly = e.clientY; }
+      if (document.pointerLockElement !== this.pad) { this.jumps = Infinity; try { const p = this.pad.requestPointerLock() as unknown as Promise<void> | undefined; p?.catch?.(() => { this.jumps = 0; }); } catch { /* The browser does not permit it. Then a drag turns the camera. */ this.jumps = 0; } this.lookId = e.pointerId; this.lx = e.clientX; this.ly = e.clientY; }
       return;
     }
     e.preventDefault();
@@ -57,7 +61,11 @@ export class Controls {
       const R = 58, x = e.clientX - this.stick.bx, y = e.clientY - this.stick.by, l = Math.hypot(x, y);
       if (l > R * 1.35) { this.stick.bx += (x / l) * (l - R * 1.35); this.stick.by += (y / l) * (l - R * 1.35); }
       const k = l > 6 ? Math.min(1, l / R) / l : 0; this.stick.x = x * k; this.stick.y = -y * k;
-    } else if (e.pointerId === this.lookId && document.pointerLockElement !== this.pad) { this.turn(e.clientX - this.lx, e.clientY - this.ly, e.pointerType === 'mouse' ? 0.004 : 0.0058); this.lx = e.clientX; this.ly = e.clientY; }
+    } else if (e.pointerId === this.lookId && document.pointerLockElement !== this.pad) {
+      const x = e.clientX - this.lx, y = e.clientY - this.ly, mouse = e.pointerType === 'mouse';
+      if (!mouse || !this.jump(e, x, y)) this.turn(x, y, mouse ? 0.004 : 0.0058);
+      this.lx = e.clientX; this.ly = e.clientY;
+    }
   }
   private end(e: PointerEvent): void {
     if (e.pointerId === this.stickId) { this.stickId = -1; Object.assign(this.stick, { on: false, x: 0, y: 0 }); }

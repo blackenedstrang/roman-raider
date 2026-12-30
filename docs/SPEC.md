@@ -83,6 +83,7 @@ The texts are in `src/ui/story.ts`, and the room is in `src/view/throne.ts`.
 
 - The iPad comes first, and a PC works too. **[P]** The game sees which one the player uses and shows the right hints.
 - When nobody turns the camera for a moment, it moves behind the hero again.
+- The first click in a battle locks the mouse, so it can turn without an end. A browser can report large jumps of the mouse at that moment, which no hand made. Until one second after the lock, a jump of more than 100 pixels does not turn the camera.
 - The game needs a wide screen. A small device that stands upright shows "Turn your device to the side", and the battle waits.
 - The first battle teaches the controls one after the other. Each lesson waits until the player did it. Later battles have one or two tips until the first victory.
 
